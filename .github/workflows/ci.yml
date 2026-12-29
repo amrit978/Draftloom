@@ -49,6 +49,8 @@ jobs:
             git clone --depth 1 --branch "${GITHUB_REF_NAME}" "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" .
           fi
       - uses: dtolnay/rust-toolchain@stable
+      - name: Ensure frontendDist directory exists for tauri::generate_context!
+        run: mkdir -p dist && touch dist/index.html
       - name: Install Linux Tauri dependencies
         run: |
           sudo apt-get update
