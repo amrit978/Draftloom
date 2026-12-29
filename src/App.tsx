@@ -1,0 +1,123 @@
+import { useEffect } from 'react';
+import { AiModal } from './components/AiModal';
+import { CollabModal } from './components/CollabModal';
+import { CommandPalette } from './components/CommandPalette';
+import { Dashboard } from './components/Dashboard';
+import { EditorWorkspace } from './components/EditorWorkspace';
+import { ExportImportModal } from './components/ExportImportModal';
+import { HelpShortcutsModal } from './components/HelpShortcutsModal';
+import { HistoryGitModal } from './components/HistoryGitModal';
+import { IconPaletteModal } from './components/IconPaletteModal';
+import { InsertMenuModal } from './components/InsertMenuModal';
+import { SettingsModal } from './components/SettingsModal';
+import { matchesShortcut } from './store/shortcuts';
+import { useAppStore } from './store/useAppStore';
+import { useEditorStore } from './store/useEditorStore';
+
+function isTypingTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  const tag = target.tagName.toLowerCase();
+  return (
+    tag === 'input' ||
+    tag === 'textarea' ||
+    tag === 'select' ||
+    target.isContentEditable ||
+    Boolean(target.closest('.cm-editor'))
+  );
+}
+
+export function App() {
+  const { init, activeDocumentId, announcement, openModal, activeModal, shortcuts } = useAppStore();
+
+  useEffect(() => {
+    void init();
+  }, [init]);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (activeModal) return;
+
+      if (matchesShortcut(e, shortcuts.search)) {
+        e.preventDefault();
+        openModal('command');
+        return;
+      }
+      if (matchesShortcut(e, shortcuts.ai)) {
+        e.preventDefault();
+        openModal('ai');
+        return;
+      }
+      if (matchesShortcut(e, shortcuts.save) && activeDocumentId) {
+        e.preventDefault();
+        void useEditorStore.getState().saveNow();
+        return;
+      }
+      if (matchesShortcut(e, shortcuts.undo) && activeDocumentId && !isTypingTarget(e.target)) {
+        e.preventDefault();
+        useEditorStore.getState().undo();
+        return;
+      }
+      if (matchesShortcut(e, shortcuts.redo) && activeDocumentId && !isTypingTarget(e.target)) {
+        e.preventDefault();
+        useEditorStore.getState().redo();
+        return;
+      }
+
+      if (isTypingTarget(e.target)) return;
+
+      if (matchesShortcut(e, shortcuts.help)) {
+        e.preventDefault();
+        openModal('help');
+        return;
+      }
+
+      if (!activeDocumentId) return;
+
+      const editor = useEditorStore.getState();
+      if (matchesShortcut(e, shortcuts.insert)) {
+        e.preventDefault();
+        openModal('insert');
+      } else if (matchesShortcut(e, shortcuts['tool.select'])) editor.setTool('select');
+      else if (matchesShortcut(e, shortcuts['tool.rect'])) editor.setTool('rect');
+      else if (matchesShortcut(e, shortcuts['tool.ellipse'])) editor.setTool('ellipse');
+      else if (matchesShortcut(e, shortcuts['tool.arrow'])) editor.setTool('arrow');
+      else if (matchesShortcut(e, shortcuts['tool.line'])) editor.setTool('line');
+      else if (matchesShortcut(e, shortcuts['tool.draw'])) editor.setTool('draw');
+      else if (matchesShortcut(e, shortcuts['tool.text'])) editor.setTool('text');
+      else if (matchesShortcut(e, shortcuts['tool.icons'])) openModal('icons');
+      else if (matchesShortcut(e, shortcuts['tool.frame'])) editor.setTool('frame');
+      else if (matchesShortcut(e, shortcuts['tool.comment'])) editor.setTool('comment');
+      else if (matchesShortcut(e, shortcuts['canvas.delete'])) editor.deleteSelected();
+      else if (matchesShortcut(e, shortcuts['canvas.duplicate'])) {
+        e.preventDefault();
+        editor.duplicateSelected();
+      } else if (e.key === 'Escape') {
+        editor.setTool('select');
+        editor.setPendingConnectSource(null);
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [activeDocumentId, activeModal, openModal, shortcuts]);
+
+  return (
+    <>
+      <div className="sr-only" aria-live="polite" aria-atomic="true">
+        {announcement}
+      </div>
+
+      {activeDocumentId ? <EditorWorkspace /> : <Dashboard />}
+
+      <CommandPalette />
+      <HelpShortcutsModal />
+      <SettingsModal />
+      <ExportImportModal />
+      <AiModal />
+      <HistoryGitModal />
+      <IconPaletteModal />
+      <InsertMenuModal />
+      <CollabModal />
+    </>
+  );
+}
