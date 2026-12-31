@@ -49,14 +49,27 @@ import {
   type GuideLine,
 } from '../core/layout/snapping';
 import { defaultNodeSize } from '../core/model/schema';
-import type { DiagramKind, LineStyle, NodeLayout, ShapeKind } from '../core/model/types';
+import {
+  PARALLEL_TRACK_GAP_PX,
+  boxContainsPoint,
+  boxesIntersect,
+  facePoint,
+  pickBestFaces,
+  type RectBox,
+} from '../core/render/roundedPath';
+import type { DiagramKind, LineStyle, NodeLayout, RouteStyle, ShapeKind } from '../core/model/types';
 import { getSvgPathFromStroke } from '../core/render/svgRenderer';
 import { useAppStore } from '../store/useAppStore';
 import { useEditorStore, type CanvasTool } from '../store/useEditorStore';
+import { DraftloomEdge } from './canvas/DraftloomEdge';
 import { ShapeNode, type DraftloomFlowNode } from './canvas/ShapeNode';
 
 const nodeTypes = {
   draftloomShape: ShapeNode,
+};
+
+const edgeTypes = {
+  draftloomEdge: DraftloomEdge,
 };
 
 interface GroupBoxNode extends Node<Record<string, unknown>, 'group'> {
@@ -132,7 +145,9 @@ function CanvasInner() {
     renameNode,
     renameEdge,
     updateNodeLayout,
+    updateSelectedNodesStyle,
     updateNodeStyleAttr,
+    updateEdgeLayout,
     addEdge,
     addStroke,
     clearStrokes,
@@ -172,6 +187,24 @@ function CanvasInner() {
   const justFinishedDrawRef = useRef(false);
   const drawingRef = useRef(false);
   const svgOverlayRef = useRef<SVGSVGElement>(null);
+
+  // Drag-to-connect live arrow state (start on any shape, drop on any shape)
+  const [connectDraft, setConnectDraft] = useState<{
+    sourceId: string | null;
+    startPt: [number, number];
+    endPt: [number, number];
+    hoverTargetId: string | null;
+  } | null>(null);
+  const connectStartRef = useRef<{
+    sourceId: string | null;
+    startPt: [number, number];
+  } | null>(null);
+
+  // Deterministic drag-over marquee box selection (selects every shape touched)
+  const [marqueeBox, setMarqueeBox] = useState<RectBox | null>(null);
+  const marqueeOriginRef = useRef<{ x: number; y: number; additive: boolean } | null>(null);
+
+  const isArrowTool = activeTool === 'arrow' || activeTool === 'line';
 
   const isDragDrawTool =
     activeTool === 'rect' ||
@@ -255,6 +288,13 @@ function CanvasInner() {
           imageUrl: imageAsset,
           isSequenceActor: lastValidAst.kind === 'sequence',
           lifelineHeight: seqHeight,
+          connectHighlight:
+            Boolean(
+              isArrowTool &&
+                ((connectDraft?.sourceId === node.id) ||
+                  (connectDraft?.hoverTargetId === node.id) ||
+                  pendingConnectSource === node.id)
+            ),
           onResize: (id, rect) =>
             setResizeBoxes((prev) => ({ ...prev, [id]: rect })),
           onResizeEnd: (id, rect) => {
@@ -275,6 +315,10 @@ function CanvasInner() {
     activeDiagram,
     selectedNodeIds,
     activeTool,
+    isArrowTool,
+    connectDraft?.sourceId,
+    connectDraft?.hoverTargetId,
+    pendingConnectSource,
     doc?.assets,
     dragPositions,
     resizeBoxes,
@@ -284,32 +328,69 @@ function CanvasInner() {
 
   const edges: Edge[] = useMemo(() => {
     if (!lastValidAst || !activeDiagram) return [];
+    // Compute parallel track index when multiple edges share the same source node
+    const pairCounts = new Map<string, number>();
+    const pairSeen = new Map<string, number>();
+    for (const e of lastValidAst.edges) {
+      const k = `${e.source}->${e.target}`;
+      pairCounts.set(k, (pairCounts.get(k) ?? 0) + 1);
+    }
+    // Also spread outgoing fan-out edges slightly so parallel lines never collide
+    const srcCounts = new Map<string, number>();
+    const srcSeen = new Map<string, number>();
+    for (const e of lastValidAst.edges) {
+      srcCounts.set(e.source, (srcCounts.get(e.source) ?? 0) + 1);
+    }
+
     return lastValidAst.edges.map((e) => {
       const isDashed = e.operator === '-->';
       const isCard =
         e.operator.includes('--') && (e.operator.includes('1') || e.operator.includes('*'));
       const label = isCard ? `${e.operator}${e.label ? ` ${e.label}` : ''}` : e.label;
+
+      const pairKey = `${e.source}->${e.target}`;
+      const pCount = pairCounts.get(pairKey) ?? 1;
+      const pIdx = pairSeen.get(pairKey) ?? 0;
+      pairSeen.set(pairKey, pIdx + 1);
+
+      const sCount = srcCounts.get(e.source) ?? 1;
+      const sIdx = srcSeen.get(e.source) ?? 0;
+      srcSeen.set(e.source, sIdx + 1);
+
+      const trackOffset =
+        pCount > 1
+          ? (pIdx - (pCount - 1) / 2) * PARALLEL_TRACK_GAP_PX
+          : sCount > 1
+            ? (sIdx - (sCount - 1) / 2) * (PARALLEL_TRACK_GAP_PX * 0.75)
+            : 0;
+
+      const edgeLayout = activeDiagram.layout.edges[e.id];
+      const strokeColor = edgeLayout?.stroke ?? 'var(--border-strong)';
+
       return {
         id: e.id,
         source: e.source,
         target: e.target,
-        type: 'smoothstep',
+        type: 'draftloomEdge',
         label,
-        labelBgPadding: [6, 3],
-        labelBgBorderRadius: 4,
+        data: {
+          routeStyle: edgeLayout?.route ?? 'orthogonal',
+          trackOffset,
+          labelText: label,
+        },
         selected: selectedEdgeIds.includes(e.id),
         style: {
-          stroke: activeDiagram.layout.edges[e.id]?.stroke ?? 'var(--border-strong)',
-          strokeWidth: selectedEdgeIds.includes(e.id) ? 2.5 : 1.7,
+          stroke: strokeColor,
+          strokeWidth: selectedEdgeIds.includes(e.id) ? 2.4 : 1.75,
           strokeDasharray: isDashed ? '6 4' : undefined,
         },
         markerEnd:
           e.operator === '--' || isCard
             ? undefined
-            : { type: MarkerType.ArrowClosed, color: 'var(--border-strong)' },
+            : { type: MarkerType.ArrowClosed, color: selectedEdgeIds.includes(e.id) ? 'var(--accent)' : strokeColor },
         markerStart:
           e.operator === '<->'
-            ? { type: MarkerType.ArrowClosed, color: 'var(--border-strong)' }
+            ? { type: MarkerType.ArrowClosed, color: selectedEdgeIds.includes(e.id) ? 'var(--accent)' : strokeColor }
             : undefined,
       };
     });
@@ -348,13 +429,57 @@ function CanvasInner() {
     [activeTool, rf, setSelection]
   );
 
-  // Excalidraw-style drag-to-draw & scene-coordinate freehand handlers
+  const getNodeBoxes = useCallback((): Array<{ id: string; box: RectBox }> => {
+    if (!lastValidAst || !activeDiagram) return [];
+    return lastValidAst.nodes
+      .filter((n) => !activeDiagram.layout.nodes[n.id]?.hidden)
+      .map((n) => {
+        const l = activeDiagram.layout.nodes[n.id] ?? { x: 80, y: 80, width: 164, height: 68 };
+        const d = dragPositions[n.id];
+        const r = resizeBoxes[n.id];
+        return {
+          id: n.id,
+          box: {
+            x: r?.x ?? d?.x ?? l.x,
+            y: r?.y ?? d?.y ?? l.y,
+            width: r?.width ?? l.width,
+            height: r?.height ?? l.height,
+          },
+        };
+      });
+  }, [lastValidAst, activeDiagram, dragPositions, resizeBoxes]);
+
+  const hitTestNodeAt = useCallback(
+    (x: number, y: number, pad = 14): { id: string; box: RectBox } | null => {
+      const boxes = getNodeBoxes();
+      for (let i = boxes.length - 1; i >= 0; i--) {
+        if (boxContainsPoint(boxes[i].box, x, y, pad)) return boxes[i];
+      }
+      return null;
+    },
+    [getNodeBoxes]
+  );
+
+  // Excalidraw-style drag-to-draw, drag-to-connect arrows, and scene-coordinate freehand handlers
   const handleOverlayPointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
-    if (!isDragDrawTool && activeTool !== 'draw') return;
+    if (!isDragDrawTool && activeTool !== 'draw' && !isArrowTool) return;
     e.preventDefault();
     e.stopPropagation();
     e.currentTarget.setPointerCapture?.(e.pointerId);
     const flowPt = rf.screenToFlowPosition({ x: e.clientX, y: e.clientY });
+
+    if (isArrowTool) {
+      const hit = hitTestNodeAt(flowPt.x, flowPt.y, 18);
+      const startPt: [number, number] = [flowPt.x, flowPt.y];
+      connectStartRef.current = { sourceId: hit?.id ?? null, startPt };
+      setConnectDraft({
+        sourceId: hit?.id ?? null,
+        startPt,
+        endPt: startPt,
+        hoverTargetId: null,
+      });
+      return;
+    }
 
     if (activeTool === 'draw') {
       drawingRef.current = true;
@@ -370,10 +495,46 @@ function CanvasInner() {
   };
 
   const handleOverlayPointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
+    const flowPt = rf.screenToFlowPosition({ x: e.clientX, y: e.clientY });
+
+    if (isArrowTool) {
+      const hit = hitTestNodeAt(flowPt.x, flowPt.y, 18);
+      if (connectStartRef.current) {
+        e.preventDefault();
+        e.stopPropagation();
+        const srcId = connectStartRef.current.sourceId;
+        const targetHit = hit && hit.id !== srcId ? hit : null;
+        let startPt = connectStartRef.current.startPt;
+        let endPt: [number, number] = [flowPt.x, flowPt.y];
+        const srcBox = srcId ? getNodeBoxes().find((b) => b.id === srcId)?.box : undefined;
+        if (srcBox && targetHit) {
+          const faces = pickBestFaces(srcBox, targetHit.box);
+          startPt = facePoint(srcBox, faces.sourceFace);
+          endPt = facePoint(targetHit.box, faces.targetFace);
+        } else if (srcBox) {
+          const faces = pickBestFaces(srcBox, { x: flowPt.x, y: flowPt.y, width: 1, height: 1 });
+          startPt = facePoint(srcBox, faces.sourceFace);
+        }
+        setConnectDraft({
+          sourceId: srcId,
+          startPt,
+          endPt,
+          hoverTargetId: targetHit?.id ?? null,
+        });
+      } else {
+        setConnectDraft({
+          sourceId: null,
+          startPt: [flowPt.x, flowPt.y],
+          endPt: [flowPt.x, flowPt.y],
+          hoverTargetId: hit?.id ?? null,
+        });
+      }
+      return;
+    }
+
     if (!drawingRef.current && !drawOriginRef.current) return;
     e.preventDefault();
     e.stopPropagation();
-    const flowPt = rf.screenToFlowPosition({ x: e.clientX, y: e.clientY });
 
     if (drawingRef.current && activeTool === 'draw') {
       setDraftPoints((prev) => [...prev, [flowPt.x, flowPt.y, e.pressure || 0.5]]);
@@ -390,6 +551,41 @@ function CanvasInner() {
   };
 
   const handleOverlayPointerUp = (e: React.PointerEvent<SVGSVGElement>) => {
+    if (isArrowTool && connectStartRef.current) {
+      e.preventDefault();
+      e.stopPropagation();
+      e.currentTarget.releasePointerCapture?.(e.pointerId);
+      const { sourceId, startPt } = connectStartRef.current;
+      connectStartRef.current = null;
+      const flowPt = rf.screenToFlowPosition({ x: e.clientX, y: e.clientY });
+      const targetHit = hitTestNodeAt(flowPt.x, flowPt.y, 18);
+      const dist = Math.hypot(flowPt.x - startPt[0], flowPt.y - startPt[1]);
+
+      if (sourceId && targetHit && targetHit.id !== sourceId) {
+        addEdge(sourceId, targetHit.id, activeTool === 'line' ? '--' : '->');
+        setPendingConnectSource(null);
+        setConnectDraft(null);
+        justFinishedDrawRef.current = true;
+        window.setTimeout(() => {
+          justFinishedDrawRef.current = false;
+        }, 150);
+        setTool('select');
+      } else if (dist < 10 && targetHit) {
+        // Click-then-click fallback still works smoothly
+        if (!pendingConnectSource) {
+          setPendingConnectSource(targetHit.id);
+        } else if (pendingConnectSource !== targetHit.id) {
+          addEdge(pendingConnectSource, targetHit.id, activeTool === 'line' ? '--' : '->');
+          setPendingConnectSource(null);
+          setTool('select');
+        }
+        setConnectDraft(null);
+      } else {
+        setConnectDraft(null);
+      }
+      return;
+    }
+
     if (!drawingRef.current && !drawOriginRef.current) return;
     e.preventDefault();
     e.stopPropagation();
@@ -509,6 +705,44 @@ function CanvasInner() {
     [dragPositions, updateNodeLayout]
   );
 
+  const handleCanvasPointerDownCapture = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (activeTool !== 'select' || e.button !== 0) return;
+    const target = e.target as HTMLElement | null;
+    if (!target || !target.classList.contains('react-flow__pane')) return;
+    const flowPt = rf.screenToFlowPosition({ x: e.clientX, y: e.clientY });
+    marqueeOriginRef.current = { x: flowPt.x, y: flowPt.y, additive: e.shiftKey };
+    setMarqueeBox({ x: flowPt.x, y: flowPt.y, width: 0, height: 0 });
+  };
+
+  const handleCanvasPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!marqueeOriginRef.current) return;
+    const flowPt = rf.screenToFlowPosition({ x: e.clientX, y: e.clientY });
+    const box = computeDragToDrawBox(marqueeOriginRef.current, flowPt);
+    setMarqueeBox(box);
+    if (box.width > 4 || box.height > 4) {
+      const touched = getNodeBoxes()
+        .filter((item) => boxesIntersect(box, item.box))
+        .map((item) => item.id);
+      const next = marqueeOriginRef.current.additive
+        ? Array.from(new Set([...selectedNodeIds, ...touched]))
+        : touched;
+      setSelection(next, []);
+    }
+  };
+
+  const handleCanvasPointerUp = () => {
+    if (!marqueeOriginRef.current) return;
+    const hadBox = marqueeBox && (marqueeBox.width > 4 || marqueeBox.height > 4);
+    marqueeOriginRef.current = null;
+    setMarqueeBox(null);
+    if (hadBox) {
+      justFinishedDrawRef.current = true;
+      window.setTimeout(() => {
+        justFinishedDrawRef.current = false;
+      }, 120);
+    }
+  };
+
   const selectedNode =
     selectedNodeIds.length === 1 && lastValidAst
       ? lastValidAst.nodes.find((n) => n.id === selectedNodeIds[0])
@@ -519,6 +753,8 @@ function CanvasInner() {
     selectedEdgeIds.length === 1 && lastValidAst
       ? lastValidAst.edges.find((e) => e.id === selectedEdgeIds[0])
       : undefined;
+  const selectedEdgeLayout =
+    selectedEdge && activeDiagram ? activeDiagram.layout.edges[selectedEdge.id] : undefined;
 
   if (!doc || !activeDiagram) return null;
 
@@ -689,11 +925,15 @@ function CanvasInner() {
               activeTool === 'text' ||
               activeTool === 'frame' ||
               activeTool === 'comment' ||
-              activeTool === 'draw'
+              activeTool === 'draw' ||
+              isArrowTool
                 ? 'crosshair'
                 : 'default',
           }}
           tabIndex={-1}
+          onPointerDownCapture={handleCanvasPointerDownCapture}
+          onPointerMove={handleCanvasPointerMove}
+          onPointerUp={handleCanvasPointerUp}
           onKeyDown={(e) => {
             if (selectedNodeIds.length !== 1) return;
             const target = e.target as HTMLElement | null;
@@ -770,10 +1010,27 @@ function CanvasInner() {
             </div>
           )}
 
+          {isArrowTool && (
+            <div
+              className="absolute top-3 left-1/2 -translate-x-1/2 z-30 px-3 py-1 rounded border text-xs font-medium pointer-events-none"
+              style={{
+                background: 'var(--bg-surface)',
+                borderColor: 'var(--accent)',
+                color: 'var(--ink)',
+              }}
+              role="status"
+            >
+              {pendingConnectSource
+                ? `Click target shape to connect from "${pendingConnectSource}" (Esc to cancel)`
+                : `Drag from one shape to another to draw ${activeTool === 'line' ? 'line' : 'arrow'} (Esc to cancel)`}
+            </div>
+          )}
+
           <ReactFlow
             nodes={nodes}
             edges={edges}
             nodeTypes={allNodeTypes}
+            edgeTypes={edgeTypes}
             connectionMode={ConnectionMode.Loose}
             /* Excalidraw-style scrolling, panning, zooming, and marquee select */
             panOnScroll
@@ -783,7 +1040,7 @@ function CanvasInner() {
             zoomOnDoubleClick={false}
             panOnDrag={[1, 2]}
             panActivationKeyCode="Space"
-            selectionOnDrag={activeTool === 'select'}
+            selectionOnDrag={false}
             selectionMode={SelectionMode.Partial}
             minZoom={0.15}
             maxZoom={4}
@@ -906,6 +1163,56 @@ function CanvasInner() {
                   )
                 )}
 
+                {/* Live drag-over marquee selection box */}
+                {marqueeBox && (marqueeBox.width > 2 || marqueeBox.height > 2) && (
+                  <rect
+                    x={marqueeBox.x}
+                    y={marqueeBox.y}
+                    width={marqueeBox.width}
+                    height={marqueeBox.height}
+                    fill="var(--accent)"
+                    fillOpacity={0.12}
+                    stroke="var(--accent)"
+                    strokeWidth={1.4 / Math.max(0.25, zoomPct / 100)}
+                    strokeDasharray="4 3"
+                  />
+                )}
+
+                {/* Live drag-to-connect arrow preview */}
+                {connectDraft && connectStartRef.current && (
+                  <g>
+                    <defs>
+                      <marker
+                        id="dl-live-arrow"
+                        viewBox="0 0 10 10"
+                        refX="9"
+                        refY="5"
+                        markerWidth="7"
+                        markerHeight="7"
+                        orient="auto"
+                      >
+                        <path d="M 0 1 L 9 5 L 0 9 z" fill="var(--accent)" />
+                      </marker>
+                    </defs>
+                    <line
+                      x1={connectDraft.startPt[0]}
+                      y1={connectDraft.startPt[1]}
+                      x2={connectDraft.endPt[0]}
+                      y2={connectDraft.endPt[1]}
+                      stroke="var(--accent)"
+                      strokeWidth={2.2 / Math.max(0.25, zoomPct / 100)}
+                      strokeDasharray={activeTool === 'line' ? '6 4' : undefined}
+                      markerEnd={activeTool === 'line' ? undefined : 'url(#dl-live-arrow)'}
+                    />
+                    <circle
+                      cx={connectDraft.startPt[0]}
+                      cy={connectDraft.startPt[1]}
+                      r={4 / Math.max(0.25, zoomPct / 100)}
+                      fill="var(--accent)"
+                    />
+                  </g>
+                )}
+
                 {/* Excalidraw-style live drag-to-draw rubberband ghost */}
                 {drawShapeBox && (drawShapeBox.width > 2 || drawShapeBox.height > 2) && (
                   <g>
@@ -951,13 +1258,13 @@ function CanvasInner() {
             </ViewportPortal>
           </ReactFlow>
 
-          {/* Transparent pointer-capture overlay for drag-to-draw and freehand input */}
+          {/* Transparent pointer-capture overlay for drag-to-draw, drag-to-connect arrows, and freehand */}
           <svg
             ref={svgOverlayRef}
             className="absolute inset-0 w-full h-full z-10"
             style={{
-              pointerEvents: activeTool === 'draw' || isDragDrawTool ? 'auto' : 'none',
-              cursor: activeTool === 'draw' || isDragDrawTool ? 'crosshair' : 'default',
+              pointerEvents: activeTool === 'draw' || isDragDrawTool || isArrowTool ? 'auto' : 'none',
+              cursor: activeTool === 'draw' || isDragDrawTool || isArrowTool ? 'crosshair' : 'default',
             }}
             onPointerDown={handleOverlayPointerDown}
             onPointerMove={handleOverlayPointerMove}
@@ -1019,6 +1326,78 @@ function CanvasInner() {
             </form>
           )}
 
+          {/* Multi-Selection Properties Bar (2+ shapes selected via marquee drag) */}
+          {selectedNodeIds.length > 1 && (
+            <div
+              className="absolute top-3 left-3 z-30 dl-card px-2.5 py-2 flex flex-wrap items-center gap-2 text-xs max-w-[calc(100%-24px)]"
+              style={{ boxShadow: 'var(--shadow-float)' }}
+              role="region"
+              aria-label="Multiple shapes properties"
+            >
+              <span className="font-semibold">{selectedNodeIds.length} shapes selected</span>
+              <span className="h-4 w-px" style={{ background: 'var(--border)' }} aria-hidden="true" />
+              <button
+                type="button"
+                className="dl-btn text-xs h-7 px-2"
+                onClick={() => updateSelectedNodesStyle({ fill: 'transparent' })}
+              >
+                Transparent
+              </button>
+              <button
+                type="button"
+                className="dl-btn text-xs h-7 px-2"
+                onClick={() => updateSelectedNodesStyle({ fill: '#ffffff' })}
+              >
+                Solid fill
+              </button>
+              <input
+                type="color"
+                aria-label="Fill color for selected shapes"
+                className="w-7 h-7 border rounded cursor-pointer p-0.5"
+                style={{ borderColor: 'var(--border)', background: 'var(--bg-surface)' }}
+                defaultValue="#ffffff"
+                onChange={(e) => updateSelectedNodesStyle({ fill: e.target.value })}
+              />
+              <button
+                type="button"
+                className="dl-btn dl-btn-ghost dl-btn-icon-sm"
+                title="Group selected"
+                aria-label="Group selected nodes"
+                onClick={groupSelected}
+              >
+                <Group size={14} aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                className="dl-btn dl-btn-ghost dl-btn-icon-sm"
+                title="Duplicate selected"
+                aria-label="Duplicate selected nodes"
+                onClick={duplicateSelected}
+              >
+                <Copy size={14} aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                className="dl-btn dl-btn-ghost dl-btn-icon-sm"
+                title="Lock or unlock selected"
+                aria-label="Toggle lock selected nodes"
+                onClick={toggleLockSelected}
+              >
+                <Lock size={14} aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                className="dl-btn dl-btn-ghost dl-btn-icon-sm"
+                title="Delete selected"
+                aria-label="Delete selected nodes"
+                style={{ color: 'var(--danger)' }}
+                onClick={deleteSelected}
+              >
+                <Trash2 size={14} aria-hidden="true" />
+              </button>
+            </div>
+          )}
+
           {/* Selection Properties Floating Bar */}
           {selectedNode && selectedLayout && (
             <div
@@ -1048,6 +1427,36 @@ function CanvasInner() {
                 <option value="dashed">Dashed</option>
                 <option value="dotted">Dotted</option>
               </select>
+              <button
+                type="button"
+                className="dl-btn text-xs h-7 px-2"
+                aria-pressed={selectedLayout.style?.fill === 'transparent'}
+                style={{
+                  background:
+                    selectedLayout.style?.fill === 'transparent' ? 'var(--bg-active)' : undefined,
+                  borderColor:
+                    selectedLayout.style?.fill === 'transparent' ? 'var(--accent)' : undefined,
+                  color:
+                    selectedLayout.style?.fill === 'transparent' ? 'var(--accent)' : undefined,
+                }}
+                title="Toggle transparent or filled interior"
+                onClick={() =>
+                  updateNodeLayout(
+                    selectedNode.id,
+                    {
+                      style: {
+                        fill:
+                          selectedLayout.style?.fill === 'transparent'
+                            ? '#ffffff'
+                            : 'transparent',
+                      },
+                    },
+                    true
+                  )
+                }
+              >
+                {selectedLayout.style?.fill === 'transparent' ? 'Transparent' : 'Filled'}
+              </button>
               <label className="sr-only" htmlFor="prop-fill">
                 Fill color
               </label>
@@ -1057,7 +1466,11 @@ function CanvasInner() {
                 className="w-7 h-7 border rounded cursor-pointer p-0.5"
                 style={{ borderColor: 'var(--border)', background: 'var(--bg-surface)' }}
                 title="Fill color"
-                value={selectedLayout.style?.fill ?? '#ffffff'}
+                value={
+                  selectedLayout.style?.fill && selectedLayout.style.fill !== 'transparent'
+                    ? selectedLayout.style.fill
+                    : '#ffffff'
+                }
                 onChange={(e) =>
                   updateNodeLayout(selectedNode.id, { style: { fill: e.target.value } }, true)
                 }
@@ -1207,6 +1620,21 @@ function CanvasInner() {
                 <option value="1--1">1--1 One to one</option>
                 <option value="1--*">1--* One to many</option>
                 <option value="*--*">*--* Many to many</option>
+              </select>
+              <label className="sr-only" htmlFor="edge-route-select">
+                Connector routing
+              </label>
+              <select
+                id="edge-route-select"
+                className="dl-select"
+                value={selectedEdgeLayout?.route ?? 'orthogonal'}
+                onChange={(e) =>
+                  updateEdgeLayout(selectedEdge.id, { route: e.target.value as RouteStyle })
+                }
+              >
+                <option value="orthogonal">Elbow (rounded)</option>
+                <option value="straight">Straight</option>
+                <option value="smooth">Arc curve</option>
               </select>
               <button
                 type="button"

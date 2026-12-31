@@ -40,15 +40,42 @@ test.describe('Draftloom UI and accessibility', () => {
     await expect(page.getByRole('tab', { name: 'Both' })).toBeVisible();
     await expect(page.getByText('Cloud Architecture').first()).toBeVisible();
 
-    // Switch layout modes and test Excalidraw-style drag-to-draw rectangle
+    // Switch layout modes and test drag-to-draw, transparent fill toggle, marquee select, and drag-to-connect arrow
     await page.getByRole('tab', { name: 'Canvas' }).click();
     await page.getByRole('button', { name: 'Rectangle (R)' }).click();
     await expect(page.getByText(/Drag to draw rectangle/)).toBeVisible();
+    await page.mouse.move(260, 220);
+    await page.mouse.down();
+    await page.mouse.move(380, 300);
+    await page.mouse.up();
+    const nodeProps = page.getByRole('region', { name: 'Selected node properties' });
+    await expect(nodeProps).toBeVisible();
+    await nodeProps.getByRole('button', { name: 'Filled' }).click();
+    await expect(nodeProps.getByRole('button', { name: 'Transparent' })).toBeVisible();
+
+    // Draw second rectangle and drag an arrow between them
+    await page.getByRole('button', { name: 'Rectangle (R)' }).click();
+    await page.mouse.move(500, 220);
+    await page.mouse.down();
+    await page.mouse.move(620, 300);
+    await page.mouse.up();
+    await expect(nodeProps).toBeVisible();
+
+    await page.getByRole('button', { name: 'Arrow connector (A)' }).click();
     await page.mouse.move(320, 260);
     await page.mouse.down();
-    await page.mouse.move(500, 360);
+    await page.mouse.move(560, 260);
     await page.mouse.up();
-    await expect(page.getByRole('region', { name: 'Selected node properties' })).toBeVisible();
+    await expect(page.locator('.cm-content')).toContainText('rectangle -> rectangle_2');
+
+    // Drag a marquee selection box over both rectangles
+    await page.mouse.move(200, 180);
+    await page.mouse.down();
+    await page.mouse.move(680, 360);
+    await page.mouse.up();
+    await expect(page.getByRole('region', { name: 'Multiple shapes properties' })).toBeVisible();
+    await expect(page.getByText(/shapes selected/)).toBeVisible();
+
     await page.getByRole('tab', { name: 'Document' }).click();
     await page.getByRole('tab', { name: 'Both' }).click();
 

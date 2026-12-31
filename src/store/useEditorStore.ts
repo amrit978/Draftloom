@@ -101,11 +101,13 @@ interface EditorState {
   deleteNodeById: (nodeId: string) => void;
   deleteEdgeById: (edgeId: string) => void;
   updateNodeLayout: (nodeId: string, patch: Partial<NodeLayout>, recordUndo?: boolean) => void;
+  updateSelectedNodesStyle: (stylePatch: Partial<NonNullable<NodeLayout['style']>>) => void;
   updateNodeStyleAttr: (nodeId: string, attrs: Record<string, string>) => void;
   moveNodeByDelta: (nodeId: string, dx: number, dy: number) => void;
   moveNodeToGroup: (nodeId: string, groupId: string | null) => void;
   addEdge: (source: string, target: string, operator?: EdgeOperator, label?: string) => void;
   renameEdge: (edgeId: string, label: string, operator?: EdgeOperator) => void;
+  updateEdgeLayout: (edgeId: string, patch: Partial<DiagramLayout['edges'][string]>) => void;
   addGroup: (label: string, isLane?: boolean) => void;
   setDirection: (direction: DiagramDirection) => void;
   addStroke: (stroke: FreehandStroke) => void;
@@ -515,6 +517,22 @@ export const useEditorStore = create<EditorState>((set, get) => {
       }, recordUndo);
     },
 
+    updateSelectedNodesStyle: (stylePatch) => {
+      const ids = get().selectedNodeIds;
+      if (ids.length === 0) return;
+      mutateActiveDiagram((d) => {
+        const nextNodes = { ...d.layout.nodes };
+        for (const nid of ids) {
+          const prev = nextNodes[nid] ?? { x: 80, y: 80, width: 164, height: 68 };
+          nextNodes[nid] = {
+            ...prev,
+            style: { ...prev.style, ...stylePatch },
+          };
+        }
+        return { ...d, layout: { ...d.layout, nodes: nextNodes } };
+      }, true);
+    },
+
     updateNodeStyleAttr: (nodeId, attrs) => {
       mutateActiveDiagram((d) => ({
         ...d,
@@ -557,6 +575,22 @@ export const useEditorStore = create<EditorState>((set, get) => {
         ...d,
         dsl: patchRenameEdge(d.dsl, edgeId, label, operator),
       }));
+    },
+
+    updateEdgeLayout: (edgeId, patch) => {
+      mutateActiveDiagram((d) => ({
+        ...d,
+        layout: {
+          ...d.layout,
+          edges: {
+            ...d.layout.edges,
+            [edgeId]: {
+              ...d.layout.edges[edgeId],
+              ...patch,
+            },
+          },
+        },
+      }), true);
     },
 
     addGroup: (label, isLane) => {

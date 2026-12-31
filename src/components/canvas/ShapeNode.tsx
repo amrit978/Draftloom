@@ -15,6 +15,7 @@ export interface ShapeNodeData extends Record<string, unknown> {
   imageUrl?: string;
   isSequenceActor?: boolean;
   lifelineHeight?: number;
+  connectHighlight?: boolean;
   onResize?: (id: string, rect: { x: number; y: number; width: number; height: number }) => void;
   onResizeEnd?: (id: string, rect: { x: number; y: number; width: number; height: number }) => void;
   onRename?: (id: string, label: string) => void;
@@ -73,12 +74,15 @@ export function ShapeNode({ id, data, selected, width, height }: NodeProps<Draft
 
   const w = width ?? 164;
   const h = height ?? 68;
-  const fill =
-    data.style?.fill ??
-    (data.shape === 'sticky' ? '#FCF4CE' : data.shape === 'frame' ? 'transparent' : 'var(--bg-surface)');
-  const stroke =
-    data.style?.stroke ?? (selected ? 'var(--accent)' : data.shape === 'sticky' ? '#B59B3B' : 'var(--border-strong)');
-  const strokeWidth = data.style?.strokeWidth ?? (selected ? 2.2 : 1.5);
+  const isTransparent = data.style?.fill === 'transparent';
+  const fill = isTransparent
+    ? 'transparent'
+    : (data.style?.fill ??
+      (data.shape === 'sticky' ? '#FCF4CE' : data.shape === 'frame' ? 'transparent' : 'var(--bg-surface)'));
+  const stroke = data.connectHighlight
+    ? 'var(--accent)'
+    : (data.style?.stroke ?? (selected ? 'var(--accent)' : data.shape === 'sticky' ? '#B59B3B' : 'var(--border-strong)'));
+  const strokeWidth = data.connectHighlight ? 2.6 : (data.style?.strokeWidth ?? (selected ? 2.2 : 1.5));
   const textColor =
     data.style?.textColor ?? (data.shape === 'sticky' ? '#1B201E' : 'var(--ink)');
   const vertical = data.style?.textOrientation === 'vertical';
@@ -157,7 +161,7 @@ export function ShapeNode({ id, data, selected, width, height }: NodeProps<Draft
     <div
       className={`dl-flow-node relative w-full h-full flex items-center justify-center ${
         selected ? 'dl-flow-node-selected' : ''
-      }`}
+      } ${data.connectHighlight ? 'rounded-lg ring-2 ring-[var(--accent)] ring-offset-2' : ''}`}
       style={{ transform: rotation }}
       role="group"
       aria-label={`${data.isEntity ? 'Entity' : data.shape} ${data.label}`}
