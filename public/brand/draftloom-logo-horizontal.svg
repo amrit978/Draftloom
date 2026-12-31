@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="440" height="128" viewBox="0 0 440 128" fill="none">
+  <defs>
+    <linearGradient id="dlTealGrad" x1="12" y1="8" x2="116" y2="120" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#117B69"/>
+      <stop offset="100%" stop-color="#0A5347"/>
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="url(#dlTealGrad)"/>
+  <path d="M47 73 V32 H61 A32 32 0 0 1 61 96 H43.1" stroke="#FAF9F6" stroke-width="7.8" stroke-linecap="butt" stroke-linejoin="miter"/>
+  <path d="M34 42.1 V82 H61 A18 18 0 0 0 61 46 H56" stroke="#FAF9F6" stroke-width="7.8" stroke-linecap="butt" stroke-linejoin="miter"/>
+  <text x="150" y="83" fill="#1B201E" font-family="system-ui, -apple-system, 'Segoe UI', Inter, sans-serif" font-size="60" font-weight="700" letter-spacing="-2.1">Draftloom</text>
+</svg>

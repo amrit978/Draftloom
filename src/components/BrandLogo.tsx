@@ -2,26 +2,32 @@ interface BrandLogoProps {
   size?: number;
 }
 
-/** Original woven-node geometric mark for Draftloom. */
+/** Original interlocking woven-D geometric mark for Draftloom. */
 export function BrandLogo({ size = 24 }: BrandLogoProps) {
   return (
     <svg
       width={size}
       height={size}
-      viewBox="0 0 28 28"
+      viewBox="0 0 128 128"
       fill="none"
       aria-hidden="true"
       className="shrink-0"
     >
-      <rect x="2" y="2" width="24" height="24" rx="6" fill="var(--accent)" />
+      <rect x="4" y="4" width="120" height="120" rx="28" fill="var(--accent)" />
       <path
-        d="M8 9.5h12M8 18.5h12M9.5 8v12M18.5 8v12"
+        d="M47 73 V32 H61 A32 32 0 0 1 61 96 H42.5"
         stroke="var(--accent-ink)"
-        strokeWidth="1.9"
-        strokeLinecap="round"
-        opacity="0.88"
+        strokeWidth="9"
+        strokeLinecap="butt"
+        strokeLinejoin="miter"
       />
-      <rect x="11.5" y="11.5" width="5" height="5" rx="1" fill="var(--accent-ink)" />
+      <path
+        d="M34 41.5 V82 H61 A18 18 0 0 0 61 46 H56.5"
+        stroke="var(--accent-ink)"
+        strokeWidth="9"
+        strokeLinecap="butt"
+        strokeLinejoin="miter"
+      />
     </svg>
   );
 }
