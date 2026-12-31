@@ -28,10 +28,10 @@ import { BrandLogo } from './BrandLogo';
 const FOLDER_COLORS = ['#0E6B5C', '#2B5B84', '#8A4F1D', '#7A3E65', '#4E6B3C', '#5C6670'];
 
 const NAV_ITEMS: Array<{ id: SidebarSection; label: string; icon: typeof Folder }> = [
-  { id: 'all', label: 'All files', icon: Folder },
+  { id: 'all', label: 'All projects', icon: Folder },
   { id: 'recent', label: 'Recent', icon: Clock },
   { id: 'starred', label: 'Starred', icon: Star },
-  { id: 'local', label: 'Private / Local', icon: FilePlus2 },
+  { id: 'local', label: 'Local', icon: FilePlus2 },
   { id: 'templates', label: 'Templates', icon: LayoutTemplate },
   { id: 'trash', label: 'Trash', icon: Trash2 },
 ];
@@ -62,6 +62,7 @@ export function Dashboard() {
     trashDocument,
     restoreDocument,
     refreshWorkspace,
+    setShowHome,
     announce,
   } = useAppStore();
   const openDocument = useEditorStore((s) => s.openDocument);
@@ -255,9 +256,12 @@ export function Dashboard() {
         style={{ background: 'var(--bg-chrome)', borderColor: 'var(--border)' }}
         aria-label="Workspace navigation"
       >
-        <div
-          className="px-4 py-3.5 border-b flex items-center gap-2.5"
+        <button
+          type="button"
+          className="px-4 py-3.5 border-b flex items-center gap-2.5 text-left w-full hover:opacity-90 transition-opacity cursor-pointer"
           style={{ borderColor: 'var(--border)' }}
+          onClick={() => setShowHome(true)}
+          aria-label="Back to Draftloom home page"
         >
           <BrandLogo size={24} />
           <div className="min-w-0">
@@ -270,7 +274,7 @@ export function Dashboard() {
               {workspacePath}
             </div>
           </div>
-        </div>
+        </button>
 
         <nav className="p-2 space-y-0.5" aria-label="Document sections">
           {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
@@ -409,7 +413,7 @@ export function Dashboard() {
           <div className="flex items-center gap-3 min-w-0">
             <h1 className="text-lg font-semibold truncate">{sectionLabel}</h1>
             <span className="text-xs" style={{ color: 'var(--ink-muted)' }}>
-              {visibleDocs.length} {visibleDocs.length === 1 ? 'file' : 'files'}
+              {visibleDocs.length} {visibleDocs.length === 1 ? 'project' : 'projects'}
             </span>
           </div>
 
@@ -436,41 +440,13 @@ export function Dashboard() {
             <button
               type="button"
               className="dl-btn dl-btn-primary h-8"
-              onClick={() => void handleQuickCreate('blank')}
+              onClick={() => setShowNewDocForm(true)}
             >
               <FilePlus2 size={14} aria-hidden="true" />
-              New file
+              Create project
             </button>
           </div>
         </header>
-
-        {/* Quick-create strip on All/Local views */}
-        {!loading && !error && (section === 'all' || section === 'local') && !activeFolderId && (
-          <div
-            className="px-5 py-2 border-b flex flex-wrap items-center gap-1.5 text-xs"
-            style={{ borderColor: 'var(--border)', background: 'var(--bg-canvas)' }}
-          >
-            <span className="mr-1 font-medium" style={{ color: 'var(--ink-muted)' }}>
-              Quick start:
-            </span>
-            {([
-              ['architecture', 'Architecture'],
-              ['flowchart', 'Flowchart'],
-              ['sequence', 'Sequence'],
-              ['er', 'ER Schema'],
-              ['bpmn', 'BPMN Swimlane'],
-            ] as const).map(([kind, label]) => (
-              <button
-                key={kind}
-                type="button"
-                className="dl-btn text-xs h-7 px-2.5"
-                onClick={() => void handleQuickCreate(kind)}
-              >
-                + {label}
-              </button>
-            ))}
-          </div>
-        )}
 
         {/* Toolbar strip */}
         <div
@@ -593,36 +569,64 @@ export function Dashboard() {
           )}
 
           {!loading && !error && visibleDocs.length === 0 && (
-            <div className="dl-card p-10 text-center max-w-lg mx-auto my-8">
-              <h2 className="text-base font-semibold">
+            <div className="dl-card p-10 text-center max-w-xl mx-auto my-10">
+              <h2 className="text-lg font-semibold">
                 {section === 'trash'
                   ? 'Trash is empty'
                   : filterText
-                    ? 'No matching documents'
-                    : 'No files in this view yet'}
+                    ? 'No matching projects'
+                    : 'Create your first project'}
               </h2>
               <p className="text-sm mt-1.5" style={{ color: 'var(--ink-muted)' }}>
                 {section === 'trash'
-                  ? 'Deleted documents stay here until you restore or permanently remove them.'
+                  ? 'Deleted projects stay here until you restore or permanently remove them.'
                   : filterText
                     ? 'Clear the filter or search across diagram labels with Ctrl+K.'
-                    : 'Create a new design doc or import Markdown, Mermaid, SQL DDL, or draw.io files.'}
+                    : 'Start with a blank project, pick a diagram starter below, or import existing files.'}
               </p>
               {section !== 'trash' && (
-                <div className="mt-4 flex justify-center gap-2">
-                  <button
-                    type="button"
-                    className="dl-btn dl-btn-primary"
-                    onClick={() => setShowNewDocForm(true)}
-                  >
-                    Create first file
-                  </button>
-                  {filterText && (
-                    <button type="button" className="dl-btn" onClick={() => setFilterText('')}>
-                      Clear filter
+                <>
+                  <div className="mt-5 flex justify-center gap-2">
+                    <button
+                      type="button"
+                      className="dl-btn dl-btn-primary"
+                      onClick={() => setShowNewDocForm(true)}
+                    >
+                      <FilePlus2 size={14} aria-hidden="true" />
+                      Create project
                     </button>
+                    {filterText && (
+                      <button type="button" className="dl-btn" onClick={() => setFilterText('')}>
+                        Clear filter
+                      </button>
+                    )}
+                  </div>
+                  {!filterText && (section === 'all' || section === 'local') && (
+                    <div className="mt-6 pt-5 border-t" style={{ borderColor: 'var(--border)' }}>
+                      <div className="text-xs font-medium mb-2.5" style={{ color: 'var(--ink-muted)' }}>
+                        Or start with a diagram type
+                      </div>
+                      <div className="flex flex-wrap justify-center gap-1.5">
+                        {([
+                          ['architecture', 'Architecture'],
+                          ['flowchart', 'Flowchart'],
+                          ['sequence', 'Sequence'],
+                          ['er', 'ER Schema'],
+                          ['bpmn', 'BPMN Swimlane'],
+                        ] as const).map(([kind, label]) => (
+                          <button
+                            key={kind}
+                            type="button"
+                            className="dl-btn text-xs h-8 px-3"
+                            onClick={() => void handleQuickCreate(kind)}
+                          >
+                            + {label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
                   )}
-                </div>
+                </>
               )}
             </div>
           )}

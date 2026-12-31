@@ -435,3 +435,110 @@
   stroke: var(--border);
   stroke-width: 0.8;
 }
+
+/* Discord-inspired bold home page styles grounded in Draftloom's deep-teal palette */
+.dl-home {
+  background: #0a1010;
+  color: #f4f2ec;
+  min-height: 100vh;
+  overflow-x: clip;
+}
+
+.dl-home-hero {
+  background:
+    radial-gradient(62% 55% at 50% 8%, rgba(71, 199, 177, 0.22), transparent 68%),
+    radial-gradient(45% 40% at 88% 30%, rgba(14, 107, 92, 0.34), transparent 72%),
+    linear-gradient(180deg, #0b1413 0%, #0d1d1b 52%, #0a1010 100%);
+}
+
+.dl-home-showcase-card {
+  background:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.025) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 36px;
+}
+
+.dl-home-showcase-card-teal {
+  background:
+    radial-gradient(75% 90% at 20% 20%, rgba(71, 199, 177, 0.22), transparent 60%),
+    linear-gradient(145deg, #102a26 0%, #0d1f1d 100%);
+  border: 1px solid rgba(98, 223, 201, 0.22);
+  border-radius: 36px;
+}
+
+.dl-home-showcase-card-warm {
+  background: linear-gradient(145deg, #1a2220 0%, #111817 100%);
+  border: 1px solid rgba(244, 242, 236, 0.14);
+  border-radius: 36px;
+}
+
+.dl-home-pill-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 26px;
+  border-radius: 9999px;
+  background: #47c7b1;
+  color: #091311;
+  font-weight: 700;
+  font-size: 15px;
+  transition: transform 140ms ease, background-color 140ms ease;
+}
+
+.dl-home-pill-primary:hover {
+  background: #67d9c5;
+  transform: translateY(-1px);
+}
+
+.dl-home-pill-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 26px;
+  border-radius: 9999px;
+  background: rgba(244, 242, 236, 0.1);
+  border: 1px solid rgba(244, 242, 236, 0.22);
+  color: #f4f2ec;
+  font-weight: 600;
+  font-size: 15px;
+  transition: transform 140ms ease, background-color 140ms ease;
+}
+
+.dl-home-pill-secondary:hover {
+  background: rgba(244, 242, 236, 0.17);
+  transform: translateY(-1px);
+}
+
+.dl-home-marquee-track {
+  display: flex;
+  width: max-content;
+  gap: 36px;
+  animation: dl-marquee 26s linear infinite;
+}
+
+.dl-home-marquee-track[data-paused="true"] {
+  animation-play-state: paused;
+}
+
+@keyframes dl-marquee {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dl-home-marquee-track {
+    animation: none;
+  }
+  .dl-home-pill-primary,
+  .dl-home-pill-secondary {
+    transition: none;
+  }
+}

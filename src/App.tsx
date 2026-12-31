@@ -7,6 +7,7 @@ import { EditorWorkspace } from './components/EditorWorkspace';
 import { ExportImportModal } from './components/ExportImportModal';
 import { HelpShortcutsModal } from './components/HelpShortcutsModal';
 import { HistoryGitModal } from './components/HistoryGitModal';
+import { HomePage } from './components/HomePage';
 import { IconPaletteModal } from './components/IconPaletteModal';
 import { InsertMenuModal } from './components/InsertMenuModal';
 import { SettingsModal } from './components/SettingsModal';
@@ -27,7 +28,8 @@ function isTypingTarget(target: EventTarget | null): boolean {
 }
 
 export function App() {
-  const { init, activeDocumentId, announcement, openModal, activeModal, shortcuts } = useAppStore();
+  const { init, activeDocumentId, showHome, announcement, openModal, activeModal, shortcuts } =
+    useAppStore();
 
   useEffect(() => {
     void init();
@@ -113,7 +115,7 @@ export function App() {
         {announcement}
       </div>
 
-      {activeDocumentId ? <EditorWorkspace /> : <Dashboard />}
+      {activeDocumentId ? <EditorWorkspace /> : showHome ? <HomePage /> : <Dashboard />}
 
       <CommandPalette />
       <HelpShortcutsModal />

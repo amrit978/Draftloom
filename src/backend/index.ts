@@ -13,7 +13,9 @@ let singleton: Backend | null = null;
 
 export function getBackend(): Backend {
   if (!singleton) {
-    singleton = isTauriRuntime() ? new TauriBackend() : new MemoryBackend({ persist: true });
+    singleton = isTauriRuntime()
+      ? new TauriBackend()
+      : new MemoryBackend({ persist: true, seed: false });
   }
   return singleton;
 }

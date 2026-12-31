@@ -26,6 +26,7 @@ interface AppState {
   documents: DocumentSummary[];
   folders: FolderEntry[];
   activeDocumentId: string | null;
+  showHome: boolean;
   section: SidebarSection;
   activeFolderId: string | null;
   viewMode: 'grid' | 'table';
@@ -62,6 +63,7 @@ interface AppState {
   openModal: (modal: ModalId) => void;
   closeModal: () => void;
   setActiveDocumentId: (id: string | null) => void;
+  setShowHome: (show: boolean) => void;
   updateShortcut: (actionId: string, binding: string) => void;
   resetShortcuts: () => void;
   announce: (message: string) => void;
@@ -112,6 +114,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   documents: [],
   folders: [],
   activeDocumentId: null,
+  showHome: true,
   section: 'all',
   activeFolderId: null,
   viewMode: readStored<'grid' | 'table'>('draftloom.viewMode.v1', 'grid'),
@@ -188,7 +191,9 @@ export const useAppStore = create<AppState>((set, get) => ({
   toggleLayers: () => set((s) => ({ showLayers: !s.showLayers })),
   openModal: (activeModal) => set({ activeModal }),
   closeModal: () => set({ activeModal: null }),
-  setActiveDocumentId: (activeDocumentId) => set({ activeDocumentId }),
+  setActiveDocumentId: (activeDocumentId) =>
+    set((s) => ({ activeDocumentId, showHome: activeDocumentId ? false : s.showHome })),
+  setShowHome: (showHome) => set({ showHome }),
 
   updateShortcut: (actionId, binding) => {
     const next = { ...get().shortcuts, [actionId]: binding };

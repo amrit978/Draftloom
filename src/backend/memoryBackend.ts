@@ -83,6 +83,9 @@ export class MemoryBackend implements Backend {
   constructor(options: { seed?: boolean; persist?: boolean } = {}) {
     this.usePersistence = options.persist ?? false;
     let loaded = false;
+    const shouldSeed = options.seed ?? true;
+    const legacySeedDocIds = new Set(SEED_DOCUMENTS.map((d) => d.meta.id));
+    const legacySeedFolderIds = new Set(SEED_FOLDERS.map((f) => f.id));
     if (this.usePersistence && typeof localStorage !== 'undefined') {
       try {
         const raw = localStorage.getItem(this.persistKey);
@@ -93,22 +96,27 @@ export class MemoryBackend implements Backend {
             folders: FolderEntry[];
           };
           if (parsed.workspacePath) this.workspacePath = parsed.workspacePath;
-          for (const f of parsed.folders ?? []) this.folders.set(f.id, f);
+          for (const f of parsed.folders ?? []) {
+            if (!shouldSeed && legacySeedFolderIds.has(f.id)) continue;
+            this.folders.set(f.id, f);
+          }
           for (const d of parsed.docs ?? []) {
+            if (!shouldSeed && legacySeedDocIds.has(d.meta.id)) continue;
             this.docs.set(d.meta.id, {
               ...d,
               meta: migrateMeta(d.meta),
               diagrams: d.diagrams.map((dg) => ({ ...dg, layout: migrateLayout(dg.layout) })),
             });
           }
-          loaded = this.docs.size > 0;
+          loaded = true;
+          if (!shouldSeed) this.persist();
         }
       } catch {
         loaded = false;
       }
     }
 
-    if (!loaded && (options.seed ?? true)) {
+    if (!loaded && shouldSeed) {
       for (const f of SEED_FOLDERS) this.folders.set(f.id, clone(f));
       for (const d of SEED_DOCUMENTS) this.docs.set(d.meta.id, clone(d));
     }

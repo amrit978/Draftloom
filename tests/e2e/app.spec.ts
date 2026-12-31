@@ -13,8 +13,29 @@ test.describe('Draftloom UI and accessibility', () => {
 
     await page.setViewportSize({ width: 1440, height: 860 });
     await page.goto('/');
-    await expect(page.getByRole('heading', { name: 'All files' })).toBeVisible();
-    await expect(page.getByText('Event-Driven Order Platform')).toBeVisible();
+    // 1. Verify bold Draftloom home page loads with zero axe violations
+    await expect(
+      page.getByRole('heading', { name: /Design docs & diagrams that live in your folders/i })
+    ).toBeVisible();
+    await page.getByRole('button', { name: 'Pause scrolling banner' }).click();
+    await expect(page.getByRole('button', { name: 'Play scrolling banner' })).toBeVisible();
+
+    const homeAxe = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag22aa'])
+      .analyze();
+    expect(homeAxe.violations).toEqual([]);
+
+    // Mobile overflow check on Home page
+    await page.setViewportSize({ width: 390, height: 844 });
+    const hasOverflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
+    expect(hasOverflow).toBe(false);
+    await page.setViewportSize({ width: 1440, height: 860 });
+
+    // 2. Navigate from home page into the clean empty Projects dashboard
+    await page.getByRole('button', { name: 'Open Draftloom' }).click();
+    await expect(page.getByRole('heading', { name: 'All projects' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Create your first project' })).toBeVisible();
+    await expect(page.getByText('Event-Driven Order Platform')).toHaveCount(0);
 
     // Axe audit on Dashboard
     const dashAxe = await new AxeBuilder({ page })
@@ -22,23 +43,23 @@ test.describe('Draftloom UI and accessibility', () => {
       .analyze();
     expect(dashAxe.violations).toEqual([]);
 
-    // Open Command Palette via Ctrl+K and search diagram labels
+    // Switch Grid <-> Table view (empty state stays clean)
+    await page.getByRole('button', { name: 'Table' }).click();
+    await page.getByRole('button', { name: 'Grid' }).click();
+
+    // 3. Create a fresh project from the clean dashboard
+    await page.getByRole('button', { name: 'Create project' }).first().click();
+    await page.getByLabel('Document title').fill('Order Pipeline');
+    await page.getByRole('button', { name: 'Create & open' }).click();
+    await expect(page.getByRole('tab', { name: 'Both' })).toBeVisible();
+
+    // Open Command Palette via Ctrl+K and search the created project
     await page.keyboard.press('Control+k');
     const searchDialog = page.getByRole('dialog', { name: 'Search & commands' });
     await expect(searchDialog).toBeVisible();
-    await page.getByLabel('Search workspace').fill('DynamoDB');
+    await searchDialog.getByLabel('Search workspace').fill('Order Pipeline');
     await expect(searchDialog.getByRole('option').first()).toBeVisible();
     await page.keyboard.press('Escape');
-
-    // Switch Grid <-> Table view
-    await page.getByRole('button', { name: 'Table' }).click();
-    await expect(page.getByRole('table')).toBeVisible();
-    await page.getByRole('button', { name: 'Grid' }).click();
-
-    // Open document into Split Editor
-    await page.getByRole('button', { name: 'Open Event-Driven Order Platform' }).click();
-    await expect(page.getByRole('tab', { name: 'Both' })).toBeVisible();
-    await expect(page.getByText('Cloud Architecture').first()).toBeVisible();
 
     // Switch layout modes and test blank transparent drag-to-draw, shape-picker morph, free line, draw dock, and marquee select
     await page.getByRole('tab', { name: 'Canvas' }).click();
