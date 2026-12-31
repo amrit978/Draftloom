@@ -9,6 +9,12 @@ import type {
 } from '../model/types';
 import { getIconById } from '../icons/catalog';
 import { computeDeterministicLayout } from '../layout/autoLayout';
+import {
+  ELBOW_CORNER_RADIUS,
+  buildElbowPoints,
+  buildRoundedPolylinePath,
+  pickBestFaces,
+} from './roundedPath';
 import { escapeXml } from './sanitize';
 
 export interface SvgPalette {
@@ -476,15 +482,39 @@ export function renderDiagramSvg(
     }
   }
 
-  // Standalone free lines & arrows
+  // Standalone free lines & arrows (supports rounded elbow, arc curve, and straight)
   for (const line of layout.freeLines ?? []) {
     const stroke = escapeXml(line.color ?? palette.edge);
     const sw = line.strokeWidth ?? 1.8;
     const dash = dashArrayForStyle(line.lineStyle);
     const dashAttr = dash ? ` stroke-dasharray="${dash}"` : '';
     const marker = line.kind === 'arrow' ? ' marker-end="url(#dl-arrow)"' : '';
+    const route = line.route ?? (line.kind === 'arrow' ? 'orthogonal' : 'straight');
+    const bend = line.bendOffset ?? 0;
+
+    let d: string;
+    if (route === 'orthogonal') {
+      const faces = pickBestFaces(
+        { x: line.x1, y: line.y1, width: 1, height: 1 },
+        { x: line.x2, y: line.y2, width: 1, height: 1 }
+      );
+      const pts = buildElbowPoints(line.x1, line.y1, line.x2, line.y2, faces.sourceFace, faces.targetFace, bend);
+      d = buildRoundedPolylinePath(pts, ELBOW_CORNER_RADIUS);
+    } else if (route === 'smooth') {
+      const mx = (line.x1 + line.x2) / 2;
+      const my = (line.y1 + line.y2) / 2;
+      const dx = line.x2 - line.x1;
+      const dy = line.y2 - line.y1;
+      const len = Math.hypot(dx, dy) || 1;
+      const cx = mx - (dy / len) * (bend || Math.min(48, len * 0.18));
+      const cy = my + (dx / len) * (bend || Math.min(48, len * 0.18));
+      d = `M ${line.x1} ${line.y1} Q ${cx} ${cy} ${line.x2} ${line.y2}`;
+    } else {
+      d = `M ${line.x1} ${line.y1} L ${line.x2} ${line.y2}`;
+    }
+
     out.push(
-      `<line x1="${line.x1}" y1="${line.y1}" x2="${line.x2}" y2="${line.y2}" stroke="${stroke}" stroke-width="${sw}"${dashAttr}${marker}/>`
+      `<path d="${d}" fill="none" stroke="${stroke}" stroke-width="${sw}"${dashAttr}${marker}/>`
     );
   }
 

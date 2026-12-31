@@ -131,6 +131,8 @@ export interface FreeLine {
   x2: number;
   y2: number;
   kind: 'arrow' | 'line';
+  route?: RouteStyle;
+  bendOffset?: number;
   color?: string;
   strokeWidth?: number;
   lineStyle?: LineStyle;

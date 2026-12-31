@@ -82,7 +82,22 @@ test.describe('Draftloom UI and accessibility', () => {
     await page.mouse.down();
     await page.mouse.move(280, 560);
     await page.mouse.up();
-    await expect(page.getByRole('region', { name: 'Selected line properties' })).toBeVisible();
+    const lineProps = page.getByRole('region', { name: 'Selected line properties' });
+    await expect(lineProps).toBeVisible();
+
+    // Draw standalone auto-bending free arrow in empty canvas space (no object needed)
+    await page.getByRole('button', { name: 'Arrow connector (A)' }).click();
+    await page.mouse.move(360, 460);
+    await page.mouse.down();
+    await page.mouse.move(540, 560);
+    await page.mouse.up();
+    await expect(lineProps).toBeVisible();
+    const routeSelect = lineProps.getByLabel('Line routing');
+    await expect(routeSelect).toHaveValue('orthogonal');
+    await routeSelect.selectOption('smooth');
+    await expect(routeSelect).toHaveValue('smooth');
+    await routeSelect.selectOption('orthogonal');
+    await expect(routeSelect).toHaveValue('orthogonal');
 
     // Verify Draw pen/eraser dock
     await page.getByRole('button', { name: 'Freehand draw (D)' }).click();

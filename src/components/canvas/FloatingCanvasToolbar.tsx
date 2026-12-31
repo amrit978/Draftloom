@@ -208,6 +208,18 @@ export function FloatingCanvasToolbar({
           onChange={(e) => onUpdateFreeLine(selectedFreeLine.id, { color: e.target.value }, true)}
         />
         <select
+          aria-label="Line routing"
+          className="dl-select h-7"
+          value={selectedFreeLine.route ?? (selectedFreeLine.kind === 'arrow' ? 'orthogonal' : 'straight')}
+          onChange={(e) =>
+            onUpdateFreeLine(selectedFreeLine.id, { route: e.target.value as RouteStyle }, true)
+          }
+        >
+          <option value="orthogonal">Elbow (bend)</option>
+          <option value="smooth">Arc (curve)</option>
+          <option value="straight">Straight</option>
+        </select>
+        <select
           aria-label="Line style"
           className="dl-select h-7"
           value={selectedFreeLine.lineStyle ?? 'solid'}

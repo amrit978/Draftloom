@@ -44,11 +44,15 @@ import {
 } from '../core/layout/snapping';
 import { defaultNodeSize } from '../core/model/schema';
 import {
+  ELBOW_CORNER_RADIUS,
   PARALLEL_TRACK_GAP_PX,
   boxContainsPoint,
   boxesIntersect,
+  buildElbowPoints,
+  buildRoundedPolylinePath,
   facePoint,
   pickBestFaces,
+  polylineMidpoint,
   type RectBox,
 } from '../core/render/roundedPath';
 import type { DiagramKind, NodeLayout, ShapeKind } from '../core/model/types';
@@ -176,7 +180,7 @@ function CanvasInner() {
   const [drawMode, setDrawMode] = useState<'pen' | 'eraser'>('pen');
   const [drawColor, setDrawColor] = useState('#0E6B5C');
   const [drawSize, setDrawSize] = useState(4);
-  const draggingFreeLineEndRef = useRef<{ id: string; end: 1 | 2 } | null>(null);
+  const draggingFreeLineEndRef = useRef<{ id: string; end: 1 | 2 | 'bend' } | null>(null);
   const reconnectingEdgeRef = useRef<{ edgeId: string; end: 'source' | 'target' } | null>(null);
   const [reconnectPreview, setReconnectPreview] = useState<{
     edgeId: string;
@@ -600,7 +604,7 @@ function CanvasInner() {
         }, 150);
         setTool('select');
       } else if (dist >= 12) {
-        // Standalone free line or arrow anywhere on empty canvas (matches video t=108.5s!)
+        // Standalone free line or auto-bending arrow anywhere on empty canvas (no object needed!)
         addFreeLine({
           id: `fl-${Date.now().toString(36)}`,
           x1: Math.round(startPt[0]),
@@ -608,6 +612,8 @@ function CanvasInner() {
           x2: Math.round(flowPt.x),
           y2: Math.round(flowPt.y),
           kind: activeTool === 'line' ? 'line' : 'arrow',
+          route: activeTool === 'arrow' ? 'orthogonal' : 'straight',
+          bendOffset: 0,
           color: '#4c5551',
           strokeWidth: 1.8,
           lineStyle: 'solid',
@@ -769,13 +775,35 @@ function CanvasInner() {
     if (draggingFreeLineEndRef.current) {
       const flowPt = rf.screenToFlowPosition({ x: e.clientX, y: e.clientY });
       const { id, end } = draggingFreeLineEndRef.current;
-      updateFreeLine(
-        id,
-        end === 1
-          ? { x1: Math.round(flowPt.x), y1: Math.round(flowPt.y) }
-          : { x2: Math.round(flowPt.x), y2: Math.round(flowPt.y) },
-        false
-      );
+      if (end === 'bend') {
+        const line = (activeDiagram?.layout.freeLines ?? []).find((l) => l.id === id);
+        if (line) {
+          const route = line.route ?? (line.kind === 'arrow' ? 'orthogonal' : 'straight');
+          const dx = line.x2 - line.x1;
+          const dy = line.y2 - line.y1;
+          const mx = (line.x1 + line.x2) / 2;
+          const my = (line.y1 + line.y2) / 2;
+          if (route === 'orthogonal') {
+            const bendOffset =
+              Math.abs(dx) >= Math.abs(dy) ? Math.round(flowPt.x - mx) : Math.round(flowPt.y - my);
+            updateFreeLine(id, { bendOffset }, false);
+          } else {
+            const len = Math.hypot(dx, dy) || 1;
+            const nx = -dy / len;
+            const ny = dx / len;
+            const bendOffset = Math.round(((flowPt.x - mx) * nx + (flowPt.y - my) * ny) * 2);
+            updateFreeLine(id, { route: 'smooth', bendOffset }, false);
+          }
+        }
+      } else {
+        updateFreeLine(
+          id,
+          end === 1
+            ? { x1: Math.round(flowPt.x), y1: Math.round(flowPt.y) }
+            : { x2: Math.round(flowPt.x), y2: Math.round(flowPt.y) },
+          false
+        );
+      }
       return;
     }
     if (reconnectingEdgeRef.current) {
@@ -1204,7 +1232,7 @@ function CanvasInner() {
                   return <path key={s.id} d={path} fill={s.color} opacity={0.92} />;
                 })}
 
-                {/* Standalone free arrows & lines (clickable + draggable endpoint dots!) */}
+                {/* Standalone free arrows & lines (auto-bending elbow/arc/straight + draggable endpoints & bend handle!) */}
                 {(activeDiagram.layout.freeLines ?? []).map((line) => {
                   const isSel = line.id === selectedFreeLineId;
                   const strokeCol = isSel ? 'var(--accent)' : (line.color ?? 'var(--border-strong)');
@@ -1214,6 +1242,48 @@ function CanvasInner() {
                       : line.lineStyle === 'dotted'
                         ? '2 4'
                         : undefined;
+                  const route = line.route ?? (line.kind === 'arrow' ? 'orthogonal' : 'straight');
+                  const bend = line.bendOffset ?? 0;
+
+                  let d = '';
+                  let handlePt: [number, number] = [
+                    (line.x1 + line.x2) / 2,
+                    (line.y1 + line.y2) / 2,
+                  ];
+                  if (route === 'orthogonal') {
+                    const faces = pickBestFaces(
+                      { x: line.x1, y: line.y1, width: 1, height: 1 },
+                      { x: line.x2, y: line.y2, width: 1, height: 1 }
+                    );
+                    const pts = buildElbowPoints(
+                      line.x1,
+                      line.y1,
+                      line.x2,
+                      line.y2,
+                      faces.sourceFace,
+                      faces.targetFace,
+                      bend
+                    );
+                    d = buildRoundedPolylinePath(pts, ELBOW_CORNER_RADIUS);
+                    handlePt = polylineMidpoint(pts);
+                  } else if (route === 'smooth') {
+                    const mx = (line.x1 + line.x2) / 2;
+                    const my = (line.y1 + line.y2) / 2;
+                    const dx = line.x2 - line.x1;
+                    const dy = line.y2 - line.y1;
+                    const len = Math.hypot(dx, dy) || 1;
+                    const effBend = bend !== 0 ? bend : Math.min(48, len * 0.18);
+                    const cx = mx - (dy / len) * effBend;
+                    const cy = my + (dx / len) * effBend;
+                    d = `M ${line.x1} ${line.y1} Q ${cx} ${cy} ${line.x2} ${line.y2}`;
+                    handlePt = [
+                      0.25 * line.x1 + 0.5 * cx + 0.25 * line.x2,
+                      0.25 * line.y1 + 0.5 * cy + 0.25 * line.y2,
+                    ];
+                  } else {
+                    d = `M ${line.x1} ${line.y1} L ${line.x2} ${line.y2}`;
+                  }
+
                   const markerId = `dl-fl-arrow-${line.id}`;
                   return (
                     <g key={line.id} style={{ pointerEvents: 'all' }}>
@@ -1232,24 +1302,20 @@ function CanvasInner() {
                           </marker>
                         </defs>
                       )}
-                      <line
-                        x1={line.x1}
-                        y1={line.y1}
-                        x2={line.x2}
-                        y2={line.y2}
+                      <path
+                        d={d}
+                        fill="none"
                         stroke="transparent"
-                        strokeWidth={16}
+                        strokeWidth={18}
                         style={{ cursor: 'pointer' }}
                         onPointerDown={(e) => {
                           e.stopPropagation();
                           setSelectedFreeLineId(line.id);
                         }}
                       />
-                      <line
-                        x1={line.x1}
-                        y1={line.y1}
-                        x2={line.x2}
-                        y2={line.y2}
+                      <path
+                        d={d}
+                        fill="none"
                         stroke={strokeCol}
                         strokeWidth={isSel ? 2.4 : (line.strokeWidth ?? 1.8)}
                         strokeDasharray={dash}
@@ -1258,6 +1324,7 @@ function CanvasInner() {
                       />
                       {isSel && (
                         <>
+                          {/* Start endpoint dot */}
                           <circle
                             cx={line.x1}
                             cy={line.y1}
@@ -1271,6 +1338,23 @@ function CanvasInner() {
                               draggingFreeLineEndRef.current = { id: line.id, end: 1 };
                             }}
                           />
+                          {/* Flexible center bend handle (drag to slide elbow or curve!) */}
+                          <circle
+                            cx={handlePt[0]}
+                            cy={handlePt[1]}
+                            r={5.5}
+                            fill="var(--accent)"
+                            stroke="var(--bg-surface)"
+                            strokeWidth={1.8}
+                            style={{ cursor: 'move' }}
+                            onPointerDown={(e) => {
+                              e.stopPropagation();
+                              draggingFreeLineEndRef.current = { id: line.id, end: 'bend' };
+                            }}
+                          >
+                            <title>Drag to bend or curve arrow</title>
+                          </circle>
+                          {/* End endpoint dot */}
                           <circle
                             cx={line.x2}
                             cy={line.y2}
@@ -1439,40 +1523,51 @@ function CanvasInner() {
                   />
                 )}
 
-                {/* Live drag-to-connect arrow preview */}
-                {connectDraft && connectStartRef.current && (
-                  <g>
-                    <defs>
-                      <marker
-                        id="dl-live-arrow"
-                        viewBox="0 0 10 10"
-                        refX="9"
-                        refY="5"
-                        markerWidth="7"
-                        markerHeight="7"
-                        orient="auto"
-                      >
-                        <path d="M 0 1 L 9 5 L 0 9 z" fill="var(--accent)" />
-                      </marker>
-                    </defs>
-                    <line
-                      x1={connectDraft.startPt[0]}
-                      y1={connectDraft.startPt[1]}
-                      x2={connectDraft.endPt[0]}
-                      y2={connectDraft.endPt[1]}
-                      stroke="var(--accent)"
-                      strokeWidth={2.2 / Math.max(0.25, zoomPct / 100)}
-                      strokeDasharray={activeTool === 'line' ? '6 4' : undefined}
-                      markerEnd={activeTool === 'line' ? undefined : 'url(#dl-live-arrow)'}
-                    />
-                    <circle
-                      cx={connectDraft.startPt[0]}
-                      cy={connectDraft.startPt[1]}
-                      r={4 / Math.max(0.25, zoomPct / 100)}
-                      fill="var(--accent)"
-                    />
-                  </g>
-                )}
+                {/* Live auto-bending arrow/line preview while drawing */}
+                {connectDraft && connectStartRef.current && (() => {
+                  const [sx, sy] = connectDraft.startPt;
+                  const [tx, ty] = connectDraft.endPt;
+                  let previewD = `M ${sx} ${sy} L ${tx} ${ty}`;
+                  if (activeTool === 'arrow') {
+                    const faces = pickBestFaces(
+                      { x: sx, y: sy, width: 1, height: 1 },
+                      { x: tx, y: ty, width: 1, height: 1 }
+                    );
+                    const pts = buildElbowPoints(sx, sy, tx, ty, faces.sourceFace, faces.targetFace, 0);
+                    previewD = buildRoundedPolylinePath(pts, ELBOW_CORNER_RADIUS);
+                  }
+                  return (
+                    <g>
+                      <defs>
+                        <marker
+                          id="dl-live-arrow"
+                          viewBox="0 0 10 10"
+                          refX="9"
+                          refY="5"
+                          markerWidth="7"
+                          markerHeight="7"
+                          orient="auto"
+                        >
+                          <path d="M 0 1 L 9 5 L 0 9 z" fill="var(--accent)" />
+                        </marker>
+                      </defs>
+                      <path
+                        d={previewD}
+                        fill="none"
+                        stroke="var(--accent)"
+                        strokeWidth={2.2 / Math.max(0.25, zoomPct / 100)}
+                        strokeDasharray={activeTool === 'line' ? '6 4' : undefined}
+                        markerEnd={activeTool === 'line' ? undefined : 'url(#dl-live-arrow)'}
+                      />
+                      <circle
+                        cx={sx}
+                        cy={sy}
+                        r={4 / Math.max(0.25, zoomPct / 100)}
+                        fill="var(--accent)"
+                      />
+                    </g>
+                  );
+                })()}
 
                 {/* Excalidraw-style live drag-to-draw rubberband ghost */}
                 {drawShapeBox && (drawShapeBox.width > 2 || drawShapeBox.height > 2) && (
