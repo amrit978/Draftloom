@@ -30,10 +30,10 @@ function formatNodeLine(node: DiagramNode, indent: string): string {
   }
   const attrs: Record<string, string> = { ...node.attrs };
   if (node.icon && !attrs.icon) attrs.icon = node.icon;
-  if (node.shape && node.shape !== 'rectangle' && node.shape !== 'icon' && !attrs.shape) {
+  if (node.shape && node.shape !== 'icon' && !attrs.shape) {
     attrs.shape = node.shape;
   }
-  const labelPart = node.label ? ` ${quoteIfNeeded(node.label)}` : '';
+  const labelPart = ` ${quoteIfNeeded(node.label)}`;
   return `${indent}${node.id}${labelPart}${formatAttrs(attrs)}`;
 }
 

@@ -624,14 +624,8 @@ function CanvasInner() {
       const finalH = isTinyClick ? fallback.height : Math.max(32, Math.round(box.height));
       const finalX = isTinyClick ? origin.x - finalW / 2 : box.x;
       const finalY = isTinyClick ? origin.y - finalH / 2 : box.y;
-      const labelMap: Record<string, string> = {
-        rectangle: 'Rectangle',
-        ellipse: 'Ellipse',
-        text: 'Note text',
-        frame: 'Frame',
-      };
       addNode({
-        label: labelMap[shape] ?? 'Shape',
+        label: shape === 'text' ? 'Text' : '',
         shape,
         x: finalX,
         y: finalY,
@@ -1406,7 +1400,9 @@ function CanvasInner() {
               role="region"
               aria-label="Selected node properties"
             >
-              <span className="font-semibold truncate max-w-32">{selectedNode.label}</span>
+              <span className="font-semibold truncate max-w-32">
+                {selectedNode.label || selectedNode.shape}
+              </span>
               <span className="h-4 w-px" style={{ background: 'var(--border)' }} aria-hidden="true" />
               <label className="sr-only" htmlFor="prop-line-style">
                 Line style

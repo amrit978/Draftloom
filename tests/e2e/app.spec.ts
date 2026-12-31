@@ -50,6 +50,8 @@ test.describe('Draftloom UI and accessibility', () => {
     await page.mouse.up();
     const nodeProps = page.getByRole('region', { name: 'Selected node properties' });
     await expect(nodeProps).toBeVisible();
+    // Newly drawn rectangle has no default label text cluttering the shape
+    await expect(page.getByRole('group', { name: 'rectangle shape' }).first()).toHaveText('');
     await nodeProps.getByRole('button', { name: 'Filled' }).click();
     await expect(nodeProps.getByRole('button', { name: 'Transparent' })).toBeVisible();
 

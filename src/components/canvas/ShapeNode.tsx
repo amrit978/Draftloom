@@ -65,10 +65,8 @@ export function ShapeNode({ id, data, selected, width, height }: NodeProps<Draft
   const commitRename = () => {
     setEditing(false);
     const trimmed = draftLabel.trim();
-    if (trimmed && trimmed !== data.label) {
+    if (trimmed !== data.label) {
       data.onRename?.(id, trimmed);
-    } else {
-      setDraftLabel(data.label);
     }
   };
 
@@ -114,7 +112,7 @@ export function ShapeNode({ id, data, selected, width, height }: NodeProps<Draft
         }
       }}
     />
-  ) : (
+  ) : data.label ? (
     <div
       className="px-2 text-center font-medium leading-snug break-words select-none"
       style={{
@@ -127,7 +125,7 @@ export function ShapeNode({ id, data, selected, width, height }: NodeProps<Draft
     >
       {data.label}
     </div>
-  );
+  ) : null;
 
   // All 4 ports act as loose connection endpoints so dragging from any side connects cleanly
   const handles = (
@@ -164,7 +162,11 @@ export function ShapeNode({ id, data, selected, width, height }: NodeProps<Draft
       } ${data.connectHighlight ? 'rounded-lg ring-2 ring-[var(--accent)] ring-offset-2' : ''}`}
       style={{ transform: rotation }}
       role="group"
-      aria-label={`${data.isEntity ? 'Entity' : data.shape} ${data.label}`}
+      aria-label={
+        data.label
+          ? `${data.isEntity ? 'Entity' : data.shape} ${data.label}`
+          : `${data.isEntity ? 'Entity' : data.shape} shape`
+      }
       onDoubleClick={(e) => {
         e.stopPropagation();
         if (!data.locked) setEditing(true);

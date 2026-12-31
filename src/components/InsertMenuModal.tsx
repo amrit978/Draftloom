@@ -106,7 +106,10 @@ export function InsertMenuModal() {
               type="button"
               className="dl-card p-2.5 text-left hover:border-[var(--accent)]"
               onClick={() => {
-                addNode({ label: item.label, shape: item.shape });
+                addNode({
+                  label: item.shape === 'text' ? 'Text' : '',
+                  shape: item.shape,
+                });
                 closeModal();
               }}
             >

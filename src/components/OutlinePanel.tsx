@@ -163,7 +163,7 @@ export function OutlinePanel() {
                           setEditLabel(node.label);
                         }}
                       >
-                        {node.label}{' '}
+                        {node.label || node.id}{' '}
                         <span className="font-mono text-[10px]" style={{ color: 'var(--ink-muted)' }}>
                           ({node.shape})
                         </span>

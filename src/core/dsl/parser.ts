@@ -223,7 +223,7 @@ export function parseDsl(source: string): ParseResult {
   ): DiagramNode => {
     const existing = nodeMap.get(id);
     if (existing) {
-      if (label !== undefined && label !== '') existing.label = label;
+      if (label !== undefined) existing.label = label;
       if (attrs && Object.keys(attrs).length > 0) {
         existing.attrs = { ...existing.attrs, ...attrs };
         if (attrs.icon) existing.icon = attrs.icon;

@@ -34,7 +34,7 @@ export function patchAddNode(
       attrs: { ...(node.attrs ?? {}) },
     };
     if (node.icon) newNode.attrs.icon = node.icon;
-    if (node.shape && node.shape !== 'rectangle') newNode.attrs.shape = node.shape;
+    if (node.shape && node.shape !== 'icon') newNode.attrs.shape = node.shape;
     ast.nodes.push(newNode);
     if (groupId) {
       const grp = ast.groups.find((g) => g.id === groupId);

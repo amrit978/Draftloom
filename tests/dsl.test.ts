@@ -117,4 +117,16 @@ start -> fix`);
     expect(nextLayout.nodes['a'].y).toBe(260);
     expect(nextLayout.nodes['c']).toBeDefined();
   });
+
+  it('round-trips blank shape labels cleanly without falling back to node id', () => {
+    const dsl = `diagram flowchart "Blank"\nrectangle "" [shape: rectangle]\nellipse "" [shape: ellipse]\n`;
+    const parsed = parseDsl(dsl);
+    expect(parsed.errors).toEqual([]);
+    expect(parsed.ast?.nodes[0].label).toBe('');
+    expect(parsed.ast?.nodes[1].label).toBe('');
+    const formatted = formatDsl(parsed.ast!);
+    expect(formatted).toContain('rectangle ""');
+    const reparsed = parseDsl(formatted);
+    expect(reparsed.ast?.nodes[0].label).toBe('');
+  });
 });
