@@ -9,6 +9,7 @@ export {
   patchDeleteNode,
   patchEntityFields,
   patchMoveNodeToGroup,
+  patchReconnectEdge,
   patchRenameEdge,
   patchRenameNode,
   patchSetDirection,

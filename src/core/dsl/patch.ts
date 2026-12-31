@@ -114,6 +114,25 @@ export function patchRenameEdge(
   });
 }
 
+export function patchReconnectEdge(
+  source: string,
+  edgeId: string,
+  end: 'source' | 'target',
+  newNodeId: string
+): string {
+  return updateAst(source, (ast) => {
+    const edge = ast.edges.find((e) => e.id === edgeId);
+    if (!edge) return;
+    if (end === 'source' && edge.target !== newNodeId) {
+      edge.source = newNodeId;
+      edge.id = `${newNodeId}__${edge.target}`;
+    } else if (end === 'target' && edge.source !== newNodeId) {
+      edge.target = newNodeId;
+      edge.id = `${edge.source}__${newNodeId}`;
+    }
+  });
+}
+
 export function patchAddGroup(source: string, group: { id: string; label: string; isLane?: boolean }): string {
   return updateAst(source, (ast) => {
     if (ast.groups.some((g) => g.id === group.id)) return;

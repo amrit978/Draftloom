@@ -9,6 +9,7 @@ import {
   patchDeleteEdge,
   patchDeleteNode,
   patchMoveNodeToGroup,
+  patchReconnectEdge,
   patchRenameEdge,
   patchRenameNode,
   patchSetDirection,
@@ -26,6 +27,7 @@ import {
   type DiagramLayout,
   type DslError,
   type EdgeOperator,
+  type FreeLine,
   type FreehandStroke,
   type NodeLayout,
   type ShapeKind,
@@ -66,6 +68,7 @@ interface EditorState {
   activeTool: CanvasTool;
   selectedNodeIds: string[];
   selectedEdgeIds: string[];
+  selectedFreeLineId: string | null;
   past: HistoryEntry[];
   future: HistoryEntry[];
   pendingConnectSource: string | null;
@@ -84,6 +87,8 @@ interface EditorState {
 
   setTool: (tool: CanvasTool) => void;
   setSelection: (nodeIds: string[], edgeIds?: string[]) => void;
+  setSelectedFreeLineId: (id: string | null) => void;
+  selectAll: () => void;
   setPendingConnectSource: (id: string | null) => void;
 
   addNode: (opts: {
@@ -94,6 +99,7 @@ interface EditorState {
     y?: number;
     width?: number;
     height?: number;
+    fill?: string;
     groupId?: string;
   }) => string | null;
   renameNode: (nodeId: string, label: string) => void;
@@ -107,11 +113,16 @@ interface EditorState {
   moveNodeToGroup: (nodeId: string, groupId: string | null) => void;
   addEdge: (source: string, target: string, operator?: EdgeOperator, label?: string) => void;
   renameEdge: (edgeId: string, label: string, operator?: EdgeOperator) => void;
+  reconnectEdge: (edgeId: string, end: 'source' | 'target', newNodeId: string) => void;
   updateEdgeLayout: (edgeId: string, patch: Partial<DiagramLayout['edges'][string]>) => void;
   addGroup: (label: string, isLane?: boolean) => void;
   setDirection: (direction: DiagramDirection) => void;
   addStroke: (stroke: FreehandStroke) => void;
+  deleteStroke: (strokeId: string) => void;
   clearStrokes: () => void;
+  addFreeLine: (line: FreeLine) => string;
+  updateFreeLine: (id: string, patch: Partial<FreeLine>, recordUndo?: boolean) => void;
+  deleteFreeLine: (id: string) => void;
   addComment: (x: number, y: number, text: string, nodeId?: string) => void;
   toggleResolveComment: (commentId: string) => void;
   addCommentReply: (commentId: string, text: string) => void;
@@ -216,6 +227,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
     activeTool: 'select',
     selectedNodeIds: [],
     selectedEdgeIds: [],
+    selectedFreeLineId: null,
     past: [],
     future: [],
     pendingConnectSource: null,
@@ -418,12 +430,29 @@ export const useEditorStore = create<EditorState>((set, get) => {
         const sameE =
           s.selectedEdgeIds.length === selectedEdgeIds.length &&
           selectedEdgeIds.every((id) => s.selectedEdgeIds.includes(id));
-        if (sameN && sameE) return s;
-        return { selectedNodeIds, selectedEdgeIds };
+        if (sameN && sameE && s.selectedFreeLineId === null) return s;
+        return { selectedNodeIds, selectedEdgeIds, selectedFreeLineId: null };
       }),
+    setSelectedFreeLineId: (selectedFreeLineId) =>
+      set({
+        selectedFreeLineId,
+        selectedNodeIds: selectedFreeLineId ? [] : get().selectedNodeIds,
+        selectedEdgeIds: selectedFreeLineId ? [] : get().selectedEdgeIds,
+      }),
+    selectAll: () => {
+      const ast = get().lastValidAst;
+      const active = getActiveDiagram();
+      if (!ast) return;
+      const nodeIds = ast.nodes
+        .filter((n) => !active?.layout.nodes[n.id]?.hidden)
+        .map((n) => n.id);
+      const edgeIds = ast.edges.map((e) => e.id);
+      set({ selectedNodeIds: nodeIds, selectedEdgeIds: edgeIds, selectedFreeLineId: null });
+      useAppStore.getState().announce(`Selected ${nodeIds.length} shapes.`);
+    },
     setPendingConnectSource: (pendingConnectSource) => set({ pendingConnectSource }),
 
-    addNode: ({ label, shape, icon, x, y, width, height, groupId }) => {
+    addNode: ({ label, shape, icon, x, y, width, height, fill, groupId }) => {
       const active = getActiveDiagram();
       if (!active) return null;
       const baseId = sanitizeId(label || shape);
@@ -437,6 +466,8 @@ export const useEditorStore = create<EditorState>((set, get) => {
       const finalH = Math.round(height ?? size.height);
       const posX = Math.round(x ?? 120 + existingIds.size * 28);
       const posY = Math.round(y ?? 120 + existingIds.size * 20);
+      const defaultFill =
+        fill ?? (shape === 'sticky' ? '#FCF4CE' : shape === 'icon' ? undefined : 'transparent');
 
       mutateActiveDiagram((d) => {
         const nextDsl = patchAddNode(d.dsl, { id, label, shape, icon }, groupId);
@@ -447,7 +478,14 @@ export const useEditorStore = create<EditorState>((set, get) => {
             ...d.layout,
             nodes: {
               ...d.layout.nodes,
-              [id]: { x: posX, y: posY, width: finalW, height: finalH, iconId: icon },
+              [id]: {
+                x: posX,
+                y: posY,
+                width: finalW,
+                height: finalH,
+                iconId: icon,
+                style: defaultFill ? { fill: defaultFill, strokeWidth: 1.5 } : undefined,
+              },
             },
           },
         };
@@ -463,8 +501,8 @@ export const useEditorStore = create<EditorState>((set, get) => {
     },
 
     deleteSelected: () => {
-      const { selectedNodeIds, selectedEdgeIds } = get();
-      if (selectedNodeIds.length === 0 && selectedEdgeIds.length === 0) return;
+      const { selectedNodeIds, selectedEdgeIds, selectedFreeLineId } = get();
+      if (selectedNodeIds.length === 0 && selectedEdgeIds.length === 0 && !selectedFreeLineId) return;
       mutateActiveDiagram((d) => {
         let dsl = d.dsl;
         const nodes = { ...d.layout.nodes };
@@ -475,9 +513,12 @@ export const useEditorStore = create<EditorState>((set, get) => {
         for (const eid of selectedEdgeIds) {
           dsl = patchDeleteEdge(dsl, eid);
         }
-        return { ...d, dsl, layout: { ...d.layout, nodes } };
+        const freeLines = selectedFreeLineId
+          ? (d.layout.freeLines ?? []).filter((l) => l.id !== selectedFreeLineId)
+          : d.layout.freeLines;
+        return { ...d, dsl, layout: { ...d.layout, nodes, freeLines } };
       });
-      set({ selectedNodeIds: [], selectedEdgeIds: [] });
+      set({ selectedNodeIds: [], selectedEdgeIds: [], selectedFreeLineId: null });
       useAppStore.getState().announce('Deleted selected elements.');
     },
 
@@ -577,6 +618,14 @@ export const useEditorStore = create<EditorState>((set, get) => {
       }));
     },
 
+    reconnectEdge: (edgeId, end, newNodeId) => {
+      mutateActiveDiagram((d) => ({
+        ...d,
+        dsl: patchReconnectEdge(d.dsl, edgeId, end, newNodeId),
+      }));
+      useAppStore.getState().announce(`Reconnected arrow ${end} to ${newNodeId}.`);
+    },
+
     updateEdgeLayout: (edgeId, patch) => {
       mutateActiveDiagram((d) => ({
         ...d,
@@ -616,11 +665,48 @@ export const useEditorStore = create<EditorState>((set, get) => {
       }));
     },
 
+    deleteStroke: (strokeId) => {
+      mutateActiveDiagram((d) => ({
+        ...d,
+        layout: { ...d.layout, strokes: d.layout.strokes.filter((s) => s.id !== strokeId) },
+      }));
+    },
+
     clearStrokes: () => {
       mutateActiveDiagram((d) => ({
         ...d,
         layout: { ...d.layout, strokes: [] },
       }));
+    },
+
+    addFreeLine: (line) => {
+      mutateActiveDiagram((d) => ({
+        ...d,
+        layout: { ...d.layout, freeLines: [...(d.layout.freeLines ?? []), line] },
+      }));
+      set({ selectedFreeLineId: line.id, selectedNodeIds: [], selectedEdgeIds: [] });
+      return line.id;
+    },
+
+    updateFreeLine: (id, patch, recordUndo = false) => {
+      mutateActiveDiagram((d) => ({
+        ...d,
+        layout: {
+          ...d.layout,
+          freeLines: (d.layout.freeLines ?? []).map((l) => (l.id === id ? { ...l, ...patch } : l)),
+        },
+      }), recordUndo);
+    },
+
+    deleteFreeLine: (id) => {
+      mutateActiveDiagram((d) => ({
+        ...d,
+        layout: {
+          ...d.layout,
+          freeLines: (d.layout.freeLines ?? []).filter((l) => l.id !== id),
+        },
+      }));
+      set((s) => ({ selectedFreeLineId: s.selectedFreeLineId === id ? null : s.selectedFreeLineId }));
     },
 
     addComment: (x, y, text, nodeId) => {

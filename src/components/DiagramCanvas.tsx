@@ -17,15 +17,11 @@ import getStroke from 'perfect-freehand';
 import {
   ArrowRight,
   Circle,
-  Copy,
-  Eraser,
   Eye,
   EyeOff,
   Frame,
-  Group,
   HelpCircle,
   Layers,
-  Lock,
   Maximize2,
   MessageSquare,
   Minus,
@@ -36,9 +32,7 @@ import {
   Shapes,
   Sparkles,
   Square,
-  Trash2,
   Type,
-  Unlock,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
@@ -57,11 +51,12 @@ import {
   pickBestFaces,
   type RectBox,
 } from '../core/render/roundedPath';
-import type { DiagramKind, LineStyle, NodeLayout, RouteStyle, ShapeKind } from '../core/model/types';
+import type { DiagramKind, NodeLayout, ShapeKind } from '../core/model/types';
 import { getSvgPathFromStroke } from '../core/render/svgRenderer';
 import { useAppStore } from '../store/useAppStore';
 import { useEditorStore, type CanvasTool } from '../store/useEditorStore';
 import { DraftloomEdge } from './canvas/DraftloomEdge';
+import { FloatingCanvasToolbar } from './canvas/FloatingCanvasToolbar';
 import { ShapeNode, type DraftloomFlowNode } from './canvas/ShapeNode';
 
 const nodeTypes = {
@@ -134,23 +129,30 @@ function CanvasInner() {
     activeTool,
     selectedNodeIds,
     selectedEdgeIds,
+    selectedFreeLineId,
     pendingConnectSource,
     setActiveDiagramId,
     addDiagram,
     deleteDiagram,
     setTool,
     setSelection,
+    setSelectedFreeLineId,
     setPendingConnectSource,
     addNode,
     renameNode,
     renameEdge,
+    reconnectEdge,
     updateNodeLayout,
     updateSelectedNodesStyle,
     updateNodeStyleAttr,
     updateEdgeLayout,
     addEdge,
     addStroke,
+    deleteStroke,
     clearStrokes,
+    addFreeLine,
+    updateFreeLine,
+    deleteFreeLine,
     addComment,
     duplicateSelected,
     groupSelected,
@@ -171,6 +173,17 @@ function CanvasInner() {
   const [newDiagramKind, setNewDiagramKind] = useState<DiagramKind>('flowchart');
   const [draftCommentPos, setDraftCommentPos] = useState<{ x: number; y: number; sx: number; sy: number } | null>(null);
   const [draftCommentText, setDraftCommentText] = useState('');
+  const [drawMode, setDrawMode] = useState<'pen' | 'eraser'>('pen');
+  const [drawColor, setDrawColor] = useState('#0E6B5C');
+  const [drawSize, setDrawSize] = useState(4);
+  const draggingFreeLineEndRef = useRef<{ id: string; end: 1 | 2 } | null>(null);
+  const reconnectingEdgeRef = useRef<{ edgeId: string; end: 'source' | 'target' } | null>(null);
+  const [reconnectPreview, setReconnectPreview] = useState<{
+    edgeId: string;
+    end: 'source' | 'target';
+    pt: [number, number];
+    hoverNodeId: string | null;
+  } | null>(null);
   // Live transient state for smooth zero-lag move/resize/guides (no DSL thrash!)
   const [dragPositions, setDragPositions] = useState<Record<string, { x: number; y: number }>>({});
   const [resizeBoxes, setResizeBoxes] = useState<Record<string, { x: number; y: number; width: number; height: number }>>({});
@@ -483,7 +496,15 @@ function CanvasInner() {
 
     if (activeTool === 'draw') {
       drawingRef.current = true;
-      setDraftPoints([[flowPt.x, flowPt.y, e.pressure || 0.5]]);
+      if (drawMode === 'eraser') {
+        const activeDg = doc?.diagrams.find((d) => d.id === activeDiagramId) ?? doc?.diagrams[0];
+        const hit = activeDg?.layout.strokes.find((s) =>
+          s.points.some(([px, py]) => Math.hypot(px - flowPt.x, py - flowPt.y) < 18)
+        );
+        if (hit) deleteStroke(hit.id);
+      } else {
+        setDraftPoints([[flowPt.x, flowPt.y, e.pressure || 0.5]]);
+      }
       return;
     }
 
@@ -537,7 +558,15 @@ function CanvasInner() {
     e.stopPropagation();
 
     if (drawingRef.current && activeTool === 'draw') {
-      setDraftPoints((prev) => [...prev, [flowPt.x, flowPt.y, e.pressure || 0.5]]);
+      if (drawMode === 'eraser') {
+        const activeDg = doc?.diagrams.find((d) => d.id === activeDiagramId) ?? doc?.diagrams[0];
+        const hit = activeDg?.layout.strokes.find((s) =>
+          s.points.some(([px, py]) => Math.hypot(px - flowPt.x, py - flowPt.y) < 18)
+        );
+        if (hit) deleteStroke(hit.id);
+      } else {
+        setDraftPoints((prev) => [...prev, [flowPt.x, flowPt.y, e.pressure || 0.5]]);
+      }
       return;
     }
 
@@ -570,6 +599,25 @@ function CanvasInner() {
           justFinishedDrawRef.current = false;
         }, 150);
         setTool('select');
+      } else if (dist >= 12) {
+        // Standalone free line or arrow anywhere on empty canvas (matches video t=108.5s!)
+        addFreeLine({
+          id: `fl-${Date.now().toString(36)}`,
+          x1: Math.round(startPt[0]),
+          y1: Math.round(startPt[1]),
+          x2: Math.round(flowPt.x),
+          y2: Math.round(flowPt.y),
+          kind: activeTool === 'line' ? 'line' : 'arrow',
+          color: '#4c5551',
+          strokeWidth: 1.8,
+          lineStyle: 'solid',
+        });
+        setConnectDraft(null);
+        justFinishedDrawRef.current = true;
+        window.setTimeout(() => {
+          justFinishedDrawRef.current = false;
+        }, 150);
+        setTool('select');
       } else if (dist < 10 && targetHit) {
         // Click-then-click fallback still works smoothly
         if (!pendingConnectSource) {
@@ -593,12 +641,12 @@ function CanvasInner() {
 
     if (drawingRef.current) {
       drawingRef.current = false;
-      if (draftPoints.length > 1) {
+      if (drawMode === 'pen' && draftPoints.length > 1) {
         addStroke({
           id: `str-${Date.now().toString(36)}`,
           points: draftPoints,
-          color: '#0E6B5C',
-          size: 4,
+          color: drawColor,
+          size: drawSize,
         });
       }
       setDraftPoints([]);
@@ -702,13 +750,45 @@ function CanvasInner() {
   const handleCanvasPointerDownCapture = (e: React.PointerEvent<HTMLDivElement>) => {
     if (activeTool !== 'select' || e.button !== 0) return;
     const target = e.target as HTMLElement | null;
-    if (!target || !target.classList.contains('react-flow__pane')) return;
+    if (!target) return;
+    // Allow marquee selection from empty canvas, group background, or edge SVG overlay
+    // (only skip when clicking a node, resize handle, port, button, input, or toolbar)
+    if (
+      target.closest(
+        '.dl-flow-node, .react-flow__handle, .react-flow__resize-control, .react-flow__minimap, button, input, select, textarea, [role="toolbar"], [role="region"]'
+      )
+    ) {
+      return;
+    }
     const flowPt = rf.screenToFlowPosition({ x: e.clientX, y: e.clientY });
     marqueeOriginRef.current = { x: flowPt.x, y: flowPt.y, additive: e.shiftKey };
     setMarqueeBox({ x: flowPt.x, y: flowPt.y, width: 0, height: 0 });
   };
 
   const handleCanvasPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (draggingFreeLineEndRef.current) {
+      const flowPt = rf.screenToFlowPosition({ x: e.clientX, y: e.clientY });
+      const { id, end } = draggingFreeLineEndRef.current;
+      updateFreeLine(
+        id,
+        end === 1
+          ? { x1: Math.round(flowPt.x), y1: Math.round(flowPt.y) }
+          : { x2: Math.round(flowPt.x), y2: Math.round(flowPt.y) },
+        false
+      );
+      return;
+    }
+    if (reconnectingEdgeRef.current) {
+      const flowPt = rf.screenToFlowPosition({ x: e.clientX, y: e.clientY });
+      const hit = hitTestNodeAt(flowPt.x, flowPt.y, 18);
+      setReconnectPreview({
+        edgeId: reconnectingEdgeRef.current.edgeId,
+        end: reconnectingEdgeRef.current.end,
+        pt: [flowPt.x, flowPt.y],
+        hoverNodeId: hit?.id ?? null,
+      });
+      return;
+    }
     if (!marqueeOriginRef.current) return;
     const flowPt = rf.screenToFlowPosition({ x: e.clientX, y: e.clientY });
     const box = computeDragToDrawBox(marqueeOriginRef.current, flowPt);
@@ -725,6 +805,19 @@ function CanvasInner() {
   };
 
   const handleCanvasPointerUp = () => {
+    if (draggingFreeLineEndRef.current) {
+      draggingFreeLineEndRef.current = null;
+      return;
+    }
+    if (reconnectingEdgeRef.current) {
+      const { edgeId, end } = reconnectingEdgeRef.current;
+      reconnectingEdgeRef.current = null;
+      if (reconnectPreview?.hoverNodeId) {
+        reconnectEdge(edgeId, end, reconnectPreview.hoverNodeId);
+      }
+      setReconnectPreview(null);
+      return;
+    }
     if (!marqueeOriginRef.current) return;
     const hadBox = marqueeBox && (marqueeBox.width > 4 || marqueeBox.height > 4);
     marqueeOriginRef.current = null;
@@ -736,6 +829,10 @@ function CanvasInner() {
       }, 120);
     }
   };
+
+  const selectedFreeLine = (activeDiagram?.layout.freeLines ?? []).find(
+    (l) => l.id === selectedFreeLineId
+  );
 
   const selectedNode =
     selectedNodeIds.length === 1 && lastValidAst
@@ -964,29 +1061,17 @@ function CanvasInner() {
 
           {activeTool === 'draw' && (
             <div
-              className="absolute top-3 left-1/2 -translate-x-1/2 z-30 px-3 py-1 rounded border text-xs flex items-center gap-2"
+              className="absolute top-3 left-1/2 -translate-x-1/2 z-30 px-3 py-1 rounded border text-xs font-medium pointer-events-none"
               style={{
                 background: 'var(--bg-surface)',
                 borderColor: 'var(--accent)',
+                color: 'var(--ink)',
               }}
               role="status"
             >
-              <span>Freehand draw mode</span>
-              <button
-                type="button"
-                className="dl-btn text-[11px] h-6 px-2"
-                onClick={() => clearStrokes()}
-              >
-                <Eraser size={11} aria-hidden="true" />
-                Clear strokes
-              </button>
-              <button
-                type="button"
-                className="dl-btn dl-btn-primary text-[11px] h-6 px-2"
-                onClick={() => setTool('select')}
-              >
-                Done
-              </button>
+              {drawMode === 'eraser'
+                ? 'Eraser mode: drag across freehand strokes to remove'
+                : 'Freehand draw mode (use bottom dock for Pen / Eraser / size)'}
             </div>
           )}
 
@@ -1119,13 +1204,195 @@ function CanvasInner() {
                   return <path key={s.id} d={path} fill={s.color} opacity={0.92} />;
                 })}
 
+                {/* Standalone free arrows & lines (clickable + draggable endpoint dots!) */}
+                {(activeDiagram.layout.freeLines ?? []).map((line) => {
+                  const isSel = line.id === selectedFreeLineId;
+                  const strokeCol = isSel ? 'var(--accent)' : (line.color ?? 'var(--border-strong)');
+                  const dash =
+                    line.lineStyle === 'dashed'
+                      ? '6 4'
+                      : line.lineStyle === 'dotted'
+                        ? '2 4'
+                        : undefined;
+                  const markerId = `dl-fl-arrow-${line.id}`;
+                  return (
+                    <g key={line.id} style={{ pointerEvents: 'all' }}>
+                      {line.kind === 'arrow' && (
+                        <defs>
+                          <marker
+                            id={markerId}
+                            viewBox="0 0 10 10"
+                            refX="9"
+                            refY="5"
+                            markerWidth="7"
+                            markerHeight="7"
+                            orient="auto"
+                          >
+                            <path d="M 0 1 L 9 5 L 0 9 z" fill={strokeCol} />
+                          </marker>
+                        </defs>
+                      )}
+                      <line
+                        x1={line.x1}
+                        y1={line.y1}
+                        x2={line.x2}
+                        y2={line.y2}
+                        stroke="transparent"
+                        strokeWidth={16}
+                        style={{ cursor: 'pointer' }}
+                        onPointerDown={(e) => {
+                          e.stopPropagation();
+                          setSelectedFreeLineId(line.id);
+                        }}
+                      />
+                      <line
+                        x1={line.x1}
+                        y1={line.y1}
+                        x2={line.x2}
+                        y2={line.y2}
+                        stroke={strokeCol}
+                        strokeWidth={isSel ? 2.4 : (line.strokeWidth ?? 1.8)}
+                        strokeDasharray={dash}
+                        markerEnd={line.kind === 'arrow' ? `url(#${markerId})` : undefined}
+                        style={{ pointerEvents: 'none' }}
+                      />
+                      {isSel && (
+                        <>
+                          <circle
+                            cx={line.x1}
+                            cy={line.y1}
+                            r={6}
+                            fill="var(--bg-surface)"
+                            stroke="var(--accent)"
+                            strokeWidth={2}
+                            style={{ cursor: 'grab' }}
+                            onPointerDown={(e) => {
+                              e.stopPropagation();
+                              draggingFreeLineEndRef.current = { id: line.id, end: 1 };
+                            }}
+                          />
+                          <circle
+                            cx={line.x2}
+                            cy={line.y2}
+                            r={6}
+                            fill="var(--bg-surface)"
+                            stroke="var(--accent)"
+                            strokeWidth={2}
+                            style={{ cursor: 'grab' }}
+                            onPointerDown={(e) => {
+                              e.stopPropagation();
+                              draggingFreeLineEndRef.current = { id: line.id, end: 2 };
+                            }}
+                          />
+                        </>
+                      )}
+                    </g>
+                  );
+                })}
+
+                {/* Draggable blue endpoint dots on selected connected edge (re-attach to another shape!) */}
+                {selectedEdge && (() => {
+                  const sBox = getNodeBoxes().find((b) => b.id === selectedEdge.source)?.box;
+                  const tBox = getNodeBoxes().find((b) => b.id === selectedEdge.target)?.box;
+                  if (!sBox || !tBox) return null;
+                  const faces = pickBestFaces(sBox, tBox);
+                  const sp =
+                    reconnectPreview?.edgeId === selectedEdge.id && reconnectPreview.end === 'source'
+                      ? reconnectPreview.pt
+                      : facePoint(sBox, faces.sourceFace);
+                  const tp =
+                    reconnectPreview?.edgeId === selectedEdge.id && reconnectPreview.end === 'target'
+                      ? reconnectPreview.pt
+                      : facePoint(tBox, faces.targetFace);
+                  return (
+                    <g style={{ pointerEvents: 'all' }}>
+                      {reconnectPreview?.edgeId === selectedEdge.id && (
+                        <line
+                          x1={sp[0]}
+                          y1={sp[1]}
+                          x2={tp[0]}
+                          y2={tp[1]}
+                          stroke="var(--accent)"
+                          strokeWidth={2}
+                          strokeDasharray="5 4"
+                          style={{ pointerEvents: 'none' }}
+                        />
+                      )}
+                      <circle
+                        cx={sp[0]}
+                        cy={sp[1]}
+                        r={6}
+                        fill="var(--accent)"
+                        stroke="var(--bg-surface)"
+                        strokeWidth={2}
+                        style={{ cursor: 'grab' }}
+                        onPointerDown={(e) => {
+                          e.stopPropagation();
+                          reconnectingEdgeRef.current = { edgeId: selectedEdge.id, end: 'source' };
+                        }}
+                      />
+                      <circle
+                        cx={tp[0]}
+                        cy={tp[1]}
+                        r={6}
+                        fill="var(--accent)"
+                        stroke="var(--bg-surface)"
+                        strokeWidth={2}
+                        style={{ cursor: 'grab' }}
+                        onPointerDown={(e) => {
+                          e.stopPropagation();
+                          reconnectingEdgeRef.current = { edgeId: selectedEdge.id, end: 'target' };
+                        }}
+                      />
+                    </g>
+                  );
+                })()}
+
+                {/* Quick-add '+' button below a single selected shape (matches video t=72.3s & t=84.4s!) */}
+                {selectedNode && selectedLayout && activeTool === 'select' && (
+                  <g
+                    style={{ pointerEvents: 'all', cursor: 'pointer' }}
+                    onPointerDown={(e) => {
+                      e.stopPropagation();
+                      const newId = addNode({
+                        label: '',
+                        shape: selectedNode.shape === 'icon' ? 'rounded' : selectedNode.shape,
+                        x: selectedLayout.x,
+                        y: selectedLayout.y + selectedLayout.height + 64,
+                        width: selectedLayout.width,
+                        height: selectedLayout.height,
+                      });
+                      if (newId) addEdge(selectedNode.id, newId, '->');
+                    }}
+                  >
+                    <circle
+                      cx={selectedLayout.x + selectedLayout.width / 2}
+                      cy={selectedLayout.y + selectedLayout.height + 24}
+                      r={11}
+                      fill="var(--bg-surface)"
+                      stroke="var(--border-strong)"
+                      strokeWidth={1.3}
+                    />
+                    <text
+                      x={selectedLayout.x + selectedLayout.width / 2}
+                      y={selectedLayout.y + selectedLayout.height + 28.5}
+                      textAnchor="middle"
+                      fill="var(--ink-muted)"
+                      fontSize={16}
+                      fontWeight={500}
+                    >
+                      +
+                    </text>
+                  </g>
+                )}
+
                 {/* In-progress freehand stroke */}
                 {draftPoints.length > 1 && (
                   <path
                     d={getSvgPathFromStroke(
-                      getStroke(draftPoints, { size: 4, thinning: 0.45, smoothing: 0.5 })
+                      getStroke(draftPoints, { size: drawSize, thinning: 0.45, smoothing: 0.5 })
                     )}
-                    fill="#0E6B5C"
+                    fill={drawColor}
                     opacity={0.78}
                   />
                 )}
@@ -1320,334 +1587,39 @@ function CanvasInner() {
             </form>
           )}
 
-          {/* Multi-Selection Properties Bar (2+ shapes selected via marquee drag) */}
-          {selectedNodeIds.length > 1 && (
-            <div
-              className="absolute top-3 left-3 z-30 dl-card px-2.5 py-2 flex flex-wrap items-center gap-2 text-xs max-w-[calc(100%-24px)]"
-              style={{ boxShadow: 'var(--shadow-float)' }}
-              role="region"
-              aria-label="Multiple shapes properties"
-            >
-              <span className="font-semibold">{selectedNodeIds.length} shapes selected</span>
-              <span className="h-4 w-px" style={{ background: 'var(--border)' }} aria-hidden="true" />
-              <button
-                type="button"
-                className="dl-btn text-xs h-7 px-2"
-                onClick={() => updateSelectedNodesStyle({ fill: 'transparent' })}
-              >
-                Transparent
-              </button>
-              <button
-                type="button"
-                className="dl-btn text-xs h-7 px-2"
-                onClick={() => updateSelectedNodesStyle({ fill: '#ffffff' })}
-              >
-                Solid fill
-              </button>
-              <input
-                type="color"
-                aria-label="Fill color for selected shapes"
-                className="w-7 h-7 border rounded cursor-pointer p-0.5"
-                style={{ borderColor: 'var(--border)', background: 'var(--bg-surface)' }}
-                defaultValue="#ffffff"
-                onChange={(e) => updateSelectedNodesStyle({ fill: e.target.value })}
-              />
-              <button
-                type="button"
-                className="dl-btn dl-btn-ghost dl-btn-icon-sm"
-                title="Group selected"
-                aria-label="Group selected nodes"
-                onClick={groupSelected}
-              >
-                <Group size={14} aria-hidden="true" />
-              </button>
-              <button
-                type="button"
-                className="dl-btn dl-btn-ghost dl-btn-icon-sm"
-                title="Duplicate selected"
-                aria-label="Duplicate selected nodes"
-                onClick={duplicateSelected}
-              >
-                <Copy size={14} aria-hidden="true" />
-              </button>
-              <button
-                type="button"
-                className="dl-btn dl-btn-ghost dl-btn-icon-sm"
-                title="Lock or unlock selected"
-                aria-label="Toggle lock selected nodes"
-                onClick={toggleLockSelected}
-              >
-                <Lock size={14} aria-hidden="true" />
-              </button>
-              <button
-                type="button"
-                className="dl-btn dl-btn-ghost dl-btn-icon-sm"
-                title="Delete selected"
-                aria-label="Delete selected nodes"
-                style={{ color: 'var(--danger)' }}
-                onClick={deleteSelected}
-              >
-                <Trash2 size={14} aria-hidden="true" />
-              </button>
-            </div>
-          )}
+          {/* Sleek bottom-center contextual toolbar (shapes, multi-select, arrows, free lines, draw pen/eraser!) */}
+          <FloatingCanvasToolbar
+            activeTool={activeTool}
+            selectedNode={selectedNode}
+            selectedLayout={selectedLayout}
+            selectedNodeCount={selectedNodeIds.length}
+            selectedEdge={selectedEdge}
+            selectedEdgeLayout={selectedEdgeLayout}
+            selectedFreeLine={selectedFreeLine}
+            drawMode={drawMode}
+            drawColor={drawColor}
+            drawSize={drawSize}
+            onSetDrawMode={setDrawMode}
+            onSetDrawColor={setDrawColor}
+            onSetDrawSize={setDrawSize}
+            onClearStrokes={() => clearStrokes()}
+            onDoneDraw={() => setTool('select')}
+            onUpdateNodeLayout={updateNodeLayout}
+            onUpdateNodeShape={(id, shape) => updateNodeStyleAttr(id, { shape })}
+            onUpdateSelectedStyle={updateSelectedNodesStyle}
+            onDuplicate={duplicateSelected}
+            onGroup={groupSelected}
+            onToggleLock={toggleLockSelected}
+            onDelete={deleteSelected}
+            onRenameEdge={renameEdge}
+            onUpdateEdgeLayout={updateEdgeLayout}
+            onUpdateFreeLine={updateFreeLine}
+            onDeleteFreeLine={deleteFreeLine}
+          />
 
-          {/* Selection Properties Floating Bar */}
-          {selectedNode && selectedLayout && (
-            <div
-              className="absolute top-3 left-3 z-30 dl-card px-2.5 py-2 flex flex-wrap items-center gap-2 text-xs max-w-[calc(100%-24px)]"
-              style={{ boxShadow: 'var(--shadow-float)' }}
-              role="region"
-              aria-label="Selected node properties"
-            >
-              <span className="font-semibold truncate max-w-32">
-                {selectedNode.label || selectedNode.shape}
-              </span>
-              <span className="h-4 w-px" style={{ background: 'var(--border)' }} aria-hidden="true" />
-              <label className="sr-only" htmlFor="prop-line-style">
-                Line style
-              </label>
-              <select
-                id="prop-line-style"
-                className="dl-select"
-                value={selectedLayout.style?.lineStyle ?? 'solid'}
-                onChange={(e) =>
-                  updateNodeLayout(
-                    selectedNode.id,
-                    { style: { lineStyle: e.target.value as LineStyle } },
-                    true
-                  )
-                }
-              >
-                <option value="solid">Solid</option>
-                <option value="dashed">Dashed</option>
-                <option value="dotted">Dotted</option>
-              </select>
-              <button
-                type="button"
-                className="dl-btn text-xs h-7 px-2"
-                aria-pressed={selectedLayout.style?.fill === 'transparent'}
-                style={{
-                  background:
-                    selectedLayout.style?.fill === 'transparent' ? 'var(--bg-active)' : undefined,
-                  borderColor:
-                    selectedLayout.style?.fill === 'transparent' ? 'var(--accent)' : undefined,
-                  color:
-                    selectedLayout.style?.fill === 'transparent' ? 'var(--accent)' : undefined,
-                }}
-                title="Toggle transparent or filled interior"
-                onClick={() =>
-                  updateNodeLayout(
-                    selectedNode.id,
-                    {
-                      style: {
-                        fill:
-                          selectedLayout.style?.fill === 'transparent'
-                            ? '#ffffff'
-                            : 'transparent',
-                      },
-                    },
-                    true
-                  )
-                }
-              >
-                {selectedLayout.style?.fill === 'transparent' ? 'Transparent' : 'Filled'}
-              </button>
-              <label className="sr-only" htmlFor="prop-fill">
-                Fill color
-              </label>
-              <input
-                id="prop-fill"
-                type="color"
-                className="w-7 h-7 border rounded cursor-pointer p-0.5"
-                style={{ borderColor: 'var(--border)', background: 'var(--bg-surface)' }}
-                title="Fill color"
-                value={
-                  selectedLayout.style?.fill && selectedLayout.style.fill !== 'transparent'
-                    ? selectedLayout.style.fill
-                    : '#ffffff'
-                }
-                onChange={(e) =>
-                  updateNodeLayout(selectedNode.id, { style: { fill: e.target.value } }, true)
-                }
-              />
-              <button
-                type="button"
-                className="dl-btn text-xs h-7 px-2"
-                title="Rotate 15 degrees"
-                onClick={() =>
-                  updateNodeLayout(
-                    selectedNode.id,
-                    { rotation: ((selectedLayout.rotation ?? 0) + 15) % 360 },
-                    true
-                  )
-                }
-              >
-                Rotate
-              </button>
-              <button
-                type="button"
-                className="dl-btn text-xs h-7 px-2"
-                onClick={() =>
-                  updateNodeLayout(
-                    selectedNode.id,
-                    {
-                      style: {
-                        textOrientation:
-                          selectedLayout.style?.textOrientation === 'vertical'
-                            ? 'horizontal'
-                            : 'vertical',
-                      },
-                    },
-                    true
-                  )
-                }
-              >
-                {selectedLayout.style?.textOrientation === 'vertical' ? 'Horizontal' : 'Vertical'}
-              </button>
-              <span className="h-4 w-px" style={{ background: 'var(--border)' }} aria-hidden="true" />
-              <button
-                type="button"
-                className="dl-btn dl-btn-ghost dl-btn-icon-sm"
-                title="Duplicate selected"
-                aria-label="Duplicate selected node"
-                onClick={duplicateSelected}
-              >
-                <Copy size={14} aria-hidden="true" />
-              </button>
-              <button
-                type="button"
-                className="dl-btn dl-btn-ghost dl-btn-icon-sm"
-                title="Group selected"
-                aria-label="Group selected nodes"
-                onClick={groupSelected}
-              >
-                <Group size={14} aria-hidden="true" />
-              </button>
-              <button
-                type="button"
-                className="dl-btn dl-btn-ghost dl-btn-icon-sm"
-                title={selectedLayout.locked ? 'Unlock node' : 'Lock node'}
-                aria-label={selectedLayout.locked ? 'Unlock node' : 'Lock node'}
-                onClick={toggleLockSelected}
-              >
-                {selectedLayout.locked ? (
-                  <Lock size={14} aria-hidden="true" />
-                ) : (
-                  <Unlock size={14} aria-hidden="true" />
-                )}
-              </button>
-              <button
-                type="button"
-                className="dl-btn dl-btn-ghost dl-btn-icon-sm"
-                title="Delete selected"
-                aria-label="Delete selected"
-                style={{ color: 'var(--danger)' }}
-                onClick={deleteSelected}
-              >
-                <Trash2 size={14} aria-hidden="true" />
-              </button>
-              <select
-                aria-label="Change node shape"
-                className="dl-select"
-                value={selectedNode.shape}
-                onChange={(e) =>
-                  updateNodeStyleAttr(selectedNode.id, { shape: e.target.value })
-                }
-              >
-                <option value="rectangle">Rectangle</option>
-                <option value="rounded">Rounded</option>
-                <option value="ellipse">Ellipse</option>
-                <option value="diamond">Diamond</option>
-                <option value="triangle">Triangle</option>
-                <option value="parallelogram">Parallelogram</option>
-                <option value="hexagon">Hexagon</option>
-                <option value="cylinder">Database</option>
-                <option value="cloud">Cloud</option>
-                <option value="document">Document</option>
-                <option value="queue">Queue</option>
-                <option value="actor">Actor</option>
-                <option value="sticky">Sticky note</option>
-                <option value="icon">Icon</option>
-              </select>
-            </div>
-          )}
-
-          {/* Selected Edge Properties Floating Bar */}
-          {selectedEdge && (
-            <div
-              className="absolute top-3 left-3 z-30 dl-card px-2.5 py-2 flex flex-wrap items-center gap-2 text-xs"
-              style={{ boxShadow: 'var(--shadow-float)' }}
-              role="region"
-              aria-label="Selected connector properties"
-            >
-              <span className="font-mono text-[11px]" style={{ color: 'var(--ink-muted)' }}>
-                {selectedEdge.source} {selectedEdge.operator} {selectedEdge.target}
-              </span>
-              <label className="sr-only" htmlFor="edge-label-input">
-                Connector label
-              </label>
-              <input
-                id="edge-label-input"
-                className="dl-input text-xs py-1 w-36"
-                placeholder="Label..."
-                value={selectedEdge.label ?? ''}
-                onChange={(e) => renameEdge(selectedEdge.id, e.target.value, selectedEdge.operator)}
-              />
-              <label className="sr-only" htmlFor="edge-op-select">
-                Connector style
-              </label>
-              <select
-                id="edge-op-select"
-                className="dl-select font-mono"
-                value={selectedEdge.operator}
-                onChange={(e) =>
-                  renameEdge(
-                    selectedEdge.id,
-                    selectedEdge.label ?? '',
-                    e.target.value as typeof selectedEdge.operator
-                  )
-                }
-              >
-                <option value="->">-&gt; Solid arrow</option>
-                <option value="-->">--&gt; Dashed arrow</option>
-                <option value="--">-- Line</option>
-                <option value="<->">&lt;-&gt; Both arrows</option>
-                <option value="1--1">1--1 One to one</option>
-                <option value="1--*">1--* One to many</option>
-                <option value="*--*">*--* Many to many</option>
-              </select>
-              <label className="sr-only" htmlFor="edge-route-select">
-                Connector routing
-              </label>
-              <select
-                id="edge-route-select"
-                className="dl-select"
-                value={selectedEdgeLayout?.route ?? 'orthogonal'}
-                onChange={(e) =>
-                  updateEdgeLayout(selectedEdge.id, { route: e.target.value as RouteStyle })
-                }
-              >
-                <option value="orthogonal">Elbow (rounded)</option>
-                <option value="straight">Straight</option>
-                <option value="smooth">Arc curve</option>
-              </select>
-              <button
-                type="button"
-                className="dl-btn dl-btn-ghost dl-btn-icon-sm"
-                title="Delete connector"
-                aria-label="Delete connector"
-                style={{ color: 'var(--danger)' }}
-                onClick={deleteSelected}
-              >
-                <Trash2 size={14} aria-hidden="true" />
-              </button>
-            </div>
-          )}
-
-          {/* Bottom Zoom & Help Bar */}
+          {/* Compact Top-Right Zoom Pill (matches video t=0.0s) */}
           <div
-            className="absolute bottom-3 left-3 z-20 dl-card px-1.5 py-1 flex items-center gap-1 text-xs"
+            className="absolute top-3 right-3 z-20 dl-card px-1.5 py-1 flex items-center gap-0.5 text-xs"
             style={{ boxShadow: 'var(--shadow-float)' }}
           >
             <button
@@ -1656,30 +1628,37 @@ function CanvasInner() {
               aria-label="Zoom out"
               onClick={() => void rf.zoomOut()}
             >
-              <ZoomOut size={14} aria-hidden="true" />
+              <ZoomOut size={13} aria-hidden="true" />
             </button>
-            <span className="font-mono w-11 text-center text-xs">{zoomPct}%</span>
+            <button
+              type="button"
+              className="dl-btn dl-btn-ghost h-6 px-1.5 font-mono text-xs"
+              aria-label="Zoom to fit"
+              title="Click to zoom to fit"
+              onClick={() => void rf.fitView({ padding: 0.2 })}
+            >
+              {zoomPct}%
+            </button>
             <button
               type="button"
               className="dl-btn dl-btn-ghost dl-btn-icon-sm"
               aria-label="Zoom in"
               onClick={() => void rf.zoomIn()}
             >
-              <ZoomIn size={14} aria-hidden="true" />
+              <ZoomIn size={13} aria-hidden="true" />
             </button>
-            <span className="h-4 w-px mx-0.5" style={{ background: 'var(--border)' }} aria-hidden="true" />
             <button
               type="button"
-              className="dl-btn dl-btn-ghost h-7 px-2 text-xs"
-              aria-label="Zoom to fit"
+              className="dl-btn dl-btn-ghost dl-btn-icon-sm"
+              aria-label="Fit view"
+              title="Zoom to fit"
               onClick={() => void rf.fitView({ padding: 0.2 })}
             >
-              <Maximize2 size={13} aria-hidden="true" />
-              Fit
+              <Maximize2 size={12} aria-hidden="true" />
             </button>
             <button
               type="button"
-              className="dl-btn dl-btn-ghost h-7 px-2 text-xs"
+              className="dl-btn dl-btn-ghost h-6 px-1.5 text-[11px]"
               style={{
                 background: snapToGrid ? 'var(--bg-active)' : undefined,
                 color: snapToGrid ? 'var(--accent)' : undefined,
@@ -1689,10 +1668,14 @@ function CanvasInner() {
             >
               Snap
             </button>
-            <span className="h-4 w-px mx-0.5" style={{ background: 'var(--border)' }} aria-hidden="true" />
+          </div>
+
+          {/* Compact Bottom-Left Help & Search Buttons */}
+          <div className="absolute bottom-3 left-3 z-20 flex items-center gap-1">
             <button
               type="button"
-              className="dl-btn dl-btn-ghost dl-btn-icon-sm"
+              className="dl-card dl-btn dl-btn-icon-sm"
+              style={{ boxShadow: 'var(--shadow-float)' }}
               aria-label="Open keyboard shortcuts"
               onClick={() => openModal('help')}
             >
@@ -1700,11 +1683,12 @@ function CanvasInner() {
             </button>
             <button
               type="button"
-              className="dl-btn dl-btn-ghost dl-btn-icon-sm"
+              className="dl-card dl-btn dl-btn-icon-sm"
+              style={{ boxShadow: 'var(--shadow-float)' }}
               aria-label="Search workspace"
               onClick={() => openModal('command')}
             >
-              <Search size={14} aria-hidden="true" />
+              <Search size={13} aria-hidden="true" />
             </button>
           </div>
         </div>

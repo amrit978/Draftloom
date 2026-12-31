@@ -40,7 +40,7 @@ test.describe('Draftloom UI and accessibility', () => {
     await expect(page.getByRole('tab', { name: 'Both' })).toBeVisible();
     await expect(page.getByText('Cloud Architecture').first()).toBeVisible();
 
-    // Switch layout modes and test drag-to-draw, transparent fill toggle, marquee select, and drag-to-connect arrow
+    // Switch layout modes and test blank transparent drag-to-draw, shape-picker morph, free line, draw dock, and marquee select
     await page.getByRole('tab', { name: 'Canvas' }).click();
     await page.getByRole('button', { name: 'Rectangle (R)' }).click();
     await expect(page.getByText(/Drag to draw rectangle/)).toBeVisible();
@@ -50,12 +50,16 @@ test.describe('Draftloom UI and accessibility', () => {
     await page.mouse.up();
     const nodeProps = page.getByRole('region', { name: 'Selected node properties' });
     await expect(nodeProps).toBeVisible();
-    // Newly drawn rectangle has no default label text cluttering the shape
+    // Newly drawn rectangle is blank and defaults to transparent interior
     await expect(page.getByRole('group', { name: 'rectangle shape' }).first()).toHaveText('');
-    await nodeProps.getByRole('button', { name: 'Filled' }).click();
     await expect(nodeProps.getByRole('button', { name: 'Transparent' })).toBeVisible();
 
-    // Draw second rectangle and drag an arrow between them
+    // Morph shape via visual shape-picker grid (rectangle -> cylinder)
+    await nodeProps.getByRole('button', { name: 'Change shape' }).click();
+    await page.getByRole('menu', { name: 'Shape picker' }).getByRole('menuitem', { name: 'Cylinder' }).click();
+    await expect(page.getByRole('group', { name: 'cylinder shape' }).first()).toBeVisible();
+
+    // Draw second rectangle and drag-to-connect arrow between them
     await page.getByRole('button', { name: 'Rectangle (R)' }).click();
     await page.mouse.move(500, 220);
     await page.mouse.down();
@@ -63,6 +67,8 @@ test.describe('Draftloom UI and accessibility', () => {
     await page.mouse.up();
     await expect(nodeProps).toBeVisible();
 
+    // Open DSL pane on demand and verify arrow connects rectangle -> rectangle_2
+    await page.getByRole('button', { name: 'DSL', exact: true }).click();
     await page.getByRole('button', { name: 'Arrow connector (A)' }).click();
     await page.mouse.move(320, 260);
     await page.mouse.down();
@@ -70,7 +76,20 @@ test.describe('Draftloom UI and accessibility', () => {
     await page.mouse.up();
     await expect(page.locator('.cm-content')).toContainText('rectangle -> rectangle_2');
 
-    // Drag a marquee selection box over both rectangles
+    // Draw standalone free line in empty canvas space
+    await page.getByRole('button', { name: 'Line connector (L)' }).click();
+    await page.mouse.move(140, 480);
+    await page.mouse.down();
+    await page.mouse.move(280, 560);
+    await page.mouse.up();
+    await expect(page.getByRole('region', { name: 'Selected line properties' })).toBeVisible();
+
+    // Verify Draw pen/eraser dock
+    await page.getByRole('button', { name: 'Freehand draw (D)' }).click();
+    await expect(page.getByRole('toolbar', { name: 'Drawing tools' })).toBeVisible();
+    await page.getByRole('button', { name: 'Done' }).click();
+
+    // Drag a marquee selection box over both shapes
     await page.mouse.move(200, 180);
     await page.mouse.down();
     await page.mouse.move(680, 360);

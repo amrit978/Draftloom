@@ -124,6 +124,18 @@ export interface FreehandStroke {
   locked?: boolean;
 }
 
+export interface FreeLine {
+  id: string;
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  kind: 'arrow' | 'line';
+  color?: string;
+  strokeWidth?: number;
+  lineStyle?: LineStyle;
+}
+
 export interface CommentReply {
   id: string;
   author: string;
@@ -155,6 +167,7 @@ export interface DiagramLayout {
   edges: Record<string, EdgeLayout>;
   groups: Record<string, NodeLayout>;
   strokes: FreehandStroke[];
+  freeLines?: FreeLine[];
   comments: DiagramComment[];
   viewport: ViewportState;
   extraNodes?: Record<string, DiagramNode>;

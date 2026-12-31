@@ -34,6 +34,7 @@ export function migrateLayout(raw: Partial<DiagramLayout> | null | undefined): D
     edges: raw.edges && typeof raw.edges === 'object' ? raw.edges : {},
     groups: raw.groups && typeof raw.groups === 'object' ? raw.groups : {},
     strokes: Array.isArray(raw.strokes) ? raw.strokes : [],
+    freeLines: Array.isArray(raw.freeLines) ? raw.freeLines : [],
     comments: Array.isArray(raw.comments) ? raw.comments : [],
     viewport:
       raw.viewport && typeof raw.viewport.zoom === 'number'

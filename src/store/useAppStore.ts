@@ -123,7 +123,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   splitRatio: 0.42,
   showOutline: false,
   showComments: false,
-  showCodePane: true,
+  showCodePane: false,
   showLayers: false,
   activeModal: null,
   shortcuts: loadShortcutMap(),

@@ -476,6 +476,18 @@ export function renderDiagramSvg(
     }
   }
 
+  // Standalone free lines & arrows
+  for (const line of layout.freeLines ?? []) {
+    const stroke = escapeXml(line.color ?? palette.edge);
+    const sw = line.strokeWidth ?? 1.8;
+    const dash = dashArrayForStyle(line.lineStyle);
+    const dashAttr = dash ? ` stroke-dasharray="${dash}"` : '';
+    const marker = line.kind === 'arrow' ? ' marker-end="url(#dl-arrow)"' : '';
+    out.push(
+      `<line x1="${line.x1}" y1="${line.y1}" x2="${line.x2}" y2="${line.y2}" stroke="${stroke}" stroke-width="${sw}"${dashAttr}${marker}/>`
+    );
+  }
+
   out.push('</svg>');
   return out.join('\n');
 }

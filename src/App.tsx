@@ -73,6 +73,12 @@ export function App() {
 
       if (!activeDocumentId) return;
 
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') {
+        e.preventDefault();
+        useEditorStore.getState().selectAll();
+        return;
+      }
+
       const editor = useEditorStore.getState();
       if (matchesShortcut(e, shortcuts.insert)) {
         e.preventDefault();
