@@ -1036,7 +1036,7 @@ function CanvasInner() {
             activeTool === 'arrow' || activeTool === 'line' ? 'dl-connecting-mode' : ''
           }`}
           style={{
-            background: '#000000',
+            background: '#121413',
             cursor:
               activeTool === 'rect' ||
               activeTool === 'ellipse' ||
@@ -1242,8 +1242,8 @@ function CanvasInner() {
               style={{
                 width: 132,
                 height: 84,
-                background: '#0c0c0c',
-                borderColor: '#2a2a2a',
+                background: '#181a19',
+                borderColor: '#323836',
               }}
             />
 

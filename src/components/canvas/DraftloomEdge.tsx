@@ -107,7 +107,7 @@ export function DraftloomEdge({
               position: 'absolute',
               transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)`,
               pointerEvents: 'all',
-              background: '#000000',
+              background: '#121413',
               color: selected ? '#47c7b1' : '#f5f5f0',
               padding: '1px 6px',
               borderRadius: 4,

@@ -76,7 +76,7 @@ export function ShapeNode({ id, data, selected, width, height }: NodeProps<Draft
   const fill = isTransparent
     ? 'transparent'
     : (data.style?.fill ??
-      (data.shape === 'sticky' ? '#FCF4CE' : data.shape === 'frame' ? 'transparent' : '#0b0b0b'));
+      (data.shape === 'sticky' ? '#FCF4CE' : data.shape === 'frame' ? 'transparent' : '#181b1a'));
   const stroke = data.connectHighlight
     ? '#47c7b1'
     : (data.style?.stroke ?? (selected ? '#47c7b1' : data.shape === 'sticky' ? '#B59B3B' : '#f2f2ec'));

@@ -436,25 +436,23 @@
   stroke-width: 0.8;
 }
 
-/* Original Draftloom deep forest-teal & warm-paper home page styles */
+/* Unified Draftloom Matte Blackboard & Hand-Drawn Chalk Sketch home page */
 .dl-home {
   position: relative;
   min-height: 100vh;
   overflow-x: clip;
-  color: #faf9f6;
+  color: #f4f3ee;
   background:
-    radial-gradient(1.5px 1.5px at 8% 12%, rgba(250, 249, 246, 0.42), transparent),
-    radial-gradient(1.5px 1.5px at 22% 28%, rgba(250, 249, 246, 0.28), transparent),
-    radial-gradient(2px 2px at 41% 9%, rgba(164, 242, 227, 0.36), transparent),
-    radial-gradient(1.5px 1.5px at 63% 18%, rgba(250, 249, 246, 0.3), transparent),
-    radial-gradient(2px 2px at 82% 11%, rgba(71, 199, 177, 0.4), transparent),
-    radial-gradient(1.5px 1.5px at 92% 32%, rgba(250, 249, 246, 0.28), transparent),
-    radial-gradient(1.5px 1.5px at 14% 58%, rgba(164, 242, 227, 0.24), transparent),
-    radial-gradient(2px 2px at 76% 64%, rgba(250, 249, 246, 0.28), transparent),
-    radial-gradient(1.5px 1.5px at 52% 84%, rgba(71, 199, 177, 0.26), transparent),
-    radial-gradient(78% 44% at 72% 14%, rgba(14, 107, 92, 0.42), transparent 68%),
-    radial-gradient(72% 40% at 22% 48%, rgba(19, 128, 108, 0.26), transparent 72%),
-    linear-gradient(180deg, #071412 0%, #0a221e 20%, #0d322c 44%, #0f463d 70%, #0d3f37 86%, #0b332d 100%);
+    radial-gradient(1.5px 1.5px at 8% 12%, rgba(244, 243, 238, 0.25), transparent),
+    radial-gradient(1.5px 1.5px at 28% 26%, rgba(244, 243, 238, 0.16), transparent),
+    radial-gradient(2px 2px at 48% 11%, rgba(71, 199, 177, 0.2), transparent),
+    radial-gradient(1.5px 1.5px at 74% 19%, rgba(244, 243, 238, 0.18), transparent),
+    radial-gradient(2px 2px at 88% 36%, rgba(244, 243, 238, 0.14), transparent),
+    radial-gradient(1.5px 1.5px at 16% 62%, rgba(244, 243, 238, 0.14), transparent),
+    radial-gradient(2px 2px at 80% 72%, rgba(71, 199, 177, 0.16), transparent),
+    radial-gradient(75% 40% at 68% 12%, rgba(71, 199, 177, 0.08), transparent 68%),
+    radial-gradient(68% 38% at 24% 48%, rgba(244, 243, 238, 0.04), transparent 72%),
+    linear-gradient(180deg, #101211 0%, #141716 32%, #121514 68%, #0f1110 100%);
 }
 
 .dl-home-display {
@@ -467,24 +465,115 @@
 
 .dl-home-card-outer {
   position: relative;
-  border-radius: 56px;
+  border-radius: 36px;
   padding: 20px;
-  background: linear-gradient(
-    115deg,
-    rgba(71, 199, 177, 0.22) 0%,
-    rgba(22, 82, 72, 0.5) 52%,
-    rgba(11, 46, 40, 0.65) 100%
-  );
-  border: 1px solid rgba(190, 236, 227, 0.18);
-  box-shadow: 0 28px 68px rgba(4, 14, 12, 0.46);
+  background: #171a19;
+  box-shadow: 0 24px 56px rgba(0, 0, 0, 0.5);
   transform-style: preserve-3d;
-  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), border-color 220ms ease,
-    box-shadow 220ms ease;
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 220ms ease;
+}
+
+/* Hand-drawn chalk sketch border overlay (keeps inner text/buttons razor sharp!) */
+.dl-home-card-outer::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: 36px;
+  border: 2px solid rgba(242, 241, 235, 0.62);
+  filter: url(#dl-home-chalk);
+  pointer-events: none;
+  z-index: 2;
+  transition: border-color 220ms ease;
+}
+
+.dl-home-card-outer::after {
+  content: '';
+  position: absolute;
+  inset: 5px;
+  border-radius: 31px;
+  border: 1px dashed rgba(242, 241, 235, 0.22);
+  filter: url(#dl-home-chalk);
+  pointer-events: none;
+  z-index: 2;
+}
+
+.dl-home-card-outer:hover::before {
+  border-color: rgba(71, 199, 177, 0.85);
 }
 
 .dl-home-card-outer:hover {
-  border-color: rgba(110, 231, 210, 0.34);
-  box-shadow: 0 36px 84px rgba(3, 18, 15, 0.58);
+  box-shadow: 0 32px 72px rgba(0, 0, 0, 0.64);
+}
+
+@media (max-width: 640px) {
+  .dl-home-card-outer {
+    border-radius: 26px;
+    padding: 14px;
+  }
+  .dl-home-card-outer::before {
+    border-radius: 26px;
+  }
+  .dl-home-card-outer::after {
+    border-radius: 21px;
+  }
+}
+
+.dl-home-card-media {
+  border-radius: 26px;
+  overflow: hidden;
+  position: relative;
+  min-height: 360px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 28px;
+}
+
+.dl-home-card-media::before {
+  content: '';
+  position: absolute;
+  inset: 2px;
+  border-radius: 24px;
+  border: 1.8px solid rgba(242, 241, 235, 0.42);
+  filter: url(#dl-home-chalk);
+  pointer-events: none;
+  z-index: 5;
+}
+
+@media (max-width: 640px) {
+  .dl-home-card-media {
+    border-radius: 20px;
+    min-height: 270px;
+    padding: 18px;
+  }
+  .dl-home-card-media::before {
+    border-radius: 18px;
+  }
+}
+
+.dl-media-amber {
+  background:
+    radial-gradient(85% 95% at 18% 92%, rgba(217, 119, 6, 0.34) 0%, rgba(120, 62, 20, 0.16) 50%, #131514 100%);
+}
+
+.dl-media-emerald {
+  background:
+    radial-gradient(85% 95% at 80% 88%, rgba(71, 199, 177, 0.28) 0%, rgba(14, 107, 92, 0.2) 50%, #121514 100%);
+}
+
+.dl-media-slate {
+  background:
+    radial-gradient(90% 90% at 50% 85%, rgba(56, 152, 168, 0.26) 0%, rgba(18, 68, 78, 0.18) 54%, #121514 100%);
+}
+
+.dl-media-copper {
+  background:
+    radial-gradient(85% 90% at 82% 85%, rgba(194, 106, 74, 0.3) 0%, rgba(102, 52, 36, 0.16) 50%, #131514 100%);
+}
+
+.dl-media-teal {
+  background:
+    radial-gradient(88% 95% at 20% 88%, rgba(42, 181, 154, 0.26) 0%, rgba(14, 107, 92, 0.18) 52%, #121514 100%);
 }
 
 /* Decorative CSS 3D floating geometric shapes around showcase cards */
@@ -592,57 +681,6 @@
   transform-style: preserve-3d;
 }
 
-@media (max-width: 640px) {
-  .dl-home-card-outer {
-    border-radius: 36px;
-    padding: 14px;
-  }
-}
-
-.dl-home-card-media {
-  border-radius: 40px;
-  overflow: hidden;
-  position: relative;
-  min-height: 360px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 28px;
-}
-
-@media (max-width: 640px) {
-  .dl-home-card-media {
-    border-radius: 26px;
-    min-height: 270px;
-    padding: 18px;
-  }
-}
-
-.dl-media-amber {
-  background:
-    radial-gradient(85% 95% at 18% 92%, #d97706 0%, rgba(146, 64, 14, 0.78) 48%, rgba(42, 24, 14, 0.96) 100%);
-}
-
-.dl-media-emerald {
-  background:
-    radial-gradient(85% 95% at 80% 88%, #10b981 0%, rgba(14, 107, 92, 0.84) 48%, rgba(8, 36, 32, 0.98) 100%);
-}
-
-.dl-media-slate {
-  background:
-    radial-gradient(90% 90% at 50% 85%, #1d7a8a 0%, rgba(16, 78, 92, 0.88) 52%, rgba(8, 30, 36, 0.98) 100%);
-}
-
-.dl-media-copper {
-  background:
-    radial-gradient(85% 90% at 82% 85%, #c26a4a 0%, rgba(114, 58, 40, 0.78) 48%, rgba(36, 22, 18, 0.96) 100%);
-}
-
-.dl-media-teal {
-  background:
-    radial-gradient(88% 95% at 20% 88%, #2ab59a 0%, rgba(14, 107, 92, 0.86) 50%, rgba(8, 38, 34, 0.98) 100%);
-}
-
 .dl-home-btn-white {
   display: inline-flex;
   align-items: center;
@@ -688,9 +726,10 @@
 }
 
 .dl-home-ribbon {
-  background: linear-gradient(90deg, #0b4f44 0%, #0e6b5c 50%, #0b4f44 100%);
-  border-top: 1px solid rgba(164, 242, 227, 0.18);
-  border-bottom: 1px solid rgba(164, 242, 227, 0.18);
+  position: relative;
+  background: #171a19;
+  border-top: 2px dashed rgba(242, 241, 235, 0.35);
+  border-bottom: 2px dashed rgba(242, 241, 235, 0.35);
 }
 
 .dl-home-marquee-track {
@@ -705,7 +744,8 @@
 }
 
 .dl-home-footer {
-  background: linear-gradient(180deg, #092c27 0%, #0b4138 56%, #0e6254 100%);
+  background: linear-gradient(180deg, #101211 0%, #141716 58%, #181c1a 100%);
+  border-top: 1px solid rgba(242, 241, 235, 0.14);
 }
 
 .dl-home-giant-wordmark {
