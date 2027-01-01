@@ -436,92 +436,173 @@
   stroke-width: 0.8;
 }
 
-/* Discord-inspired bold home page styles grounded in Draftloom's deep-teal palette */
+/* Discord-inspired bold starry-indigo home page styles for Draftloom */
 .dl-home {
-  background: #0a1010;
-  color: #f4f2ec;
+  position: relative;
   min-height: 100vh;
   overflow-x: clip;
+  color: #ffffff;
+  background:
+    radial-gradient(1.5px 1.5px at 8% 12%, rgba(255, 255, 255, 0.55), transparent),
+    radial-gradient(1.5px 1.5px at 22% 28%, rgba(255, 255, 255, 0.35), transparent),
+    radial-gradient(2px 2px at 41% 9%, rgba(255, 255, 255, 0.45), transparent),
+    radial-gradient(1.5px 1.5px at 63% 18%, rgba(255, 255, 255, 0.4), transparent),
+    radial-gradient(2px 2px at 82% 11%, rgba(255, 255, 255, 0.5), transparent),
+    radial-gradient(1.5px 1.5px at 92% 32%, rgba(255, 255, 255, 0.35), transparent),
+    radial-gradient(1.5px 1.5px at 14% 58%, rgba(255, 255, 255, 0.32), transparent),
+    radial-gradient(2px 2px at 76% 64%, rgba(255, 255, 255, 0.35), transparent),
+    radial-gradient(1.5px 1.5px at 52% 84%, rgba(255, 255, 255, 0.3), transparent),
+    radial-gradient(80% 45% at 72% 14%, rgba(88, 101, 242, 0.38), transparent 68%),
+    radial-gradient(75% 42% at 24% 48%, rgba(65, 78, 224, 0.28), transparent 72%),
+    linear-gradient(180deg, #090c2b 0%, #121759 20%, #1b2286 42%, #2936b8 68%, #2e3ab7 84%, #1a217a 100%);
 }
 
-.dl-home-hero {
-  background:
-    radial-gradient(62% 55% at 50% 8%, rgba(71, 199, 177, 0.22), transparent 68%),
-    radial-gradient(45% 40% at 88% 30%, rgba(14, 107, 92, 0.34), transparent 72%),
-    linear-gradient(180deg, #0b1413 0%, #0d1d1b 52%, #0a1010 100%);
+.dl-home-display {
+  font-family: 'Arial Black', 'Segoe UI Black', system-ui, -apple-system, sans-serif;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: -0.025em;
+  line-height: 0.96;
 }
 
-.dl-home-showcase-card {
-  background:
-    linear-gradient(135deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.025) 100%);
+.dl-home-card-outer {
+  position: relative;
+  border-radius: 56px;
+  padding: 20px;
+  background: linear-gradient(
+    115deg,
+    rgba(130, 145, 255, 0.32) 0%,
+    rgba(72, 86, 200, 0.38) 52%,
+    rgba(42, 50, 140, 0.52) 100%
+  );
   border: 1px solid rgba(255, 255, 255, 0.14);
-  border-radius: 36px;
+  box-shadow: 0 28px 68px rgba(8, 10, 44, 0.42);
 }
 
-.dl-home-showcase-card-teal {
+@media (max-width: 640px) {
+  .dl-home-card-outer {
+    border-radius: 36px;
+    padding: 14px;
+  }
+}
+
+.dl-home-card-media {
+  border-radius: 40px;
+  overflow: hidden;
+  position: relative;
+  min-height: 360px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 28px;
+}
+
+@media (max-width: 640px) {
+  .dl-home-card-media {
+    border-radius: 26px;
+    min-height: 270px;
+    padding: 18px;
+  }
+}
+
+.dl-media-magenta {
   background:
-    radial-gradient(75% 90% at 20% 20%, rgba(71, 199, 177, 0.22), transparent 60%),
-    linear-gradient(145deg, #102a26 0%, #0d1f1d 100%);
-  border: 1px solid rgba(98, 223, 201, 0.22);
-  border-radius: 36px;
+    radial-gradient(85% 95% at 18% 92%, #df4aa6 0%, rgba(168, 42, 118, 0.72) 48%, rgba(56, 20, 62, 0.95) 100%);
 }
 
-.dl-home-showcase-card-warm {
-  background: linear-gradient(145deg, #1a2220 0%, #111817 100%);
-  border: 1px solid rgba(244, 242, 236, 0.14);
-  border-radius: 36px;
+.dl-media-emerald {
+  background:
+    radial-gradient(85% 95% at 80% 88%, #22c55e 0%, rgba(16, 138, 72, 0.78) 46%, rgba(10, 44, 38, 0.96) 100%);
 }
 
-.dl-home-pill-primary {
+.dl-media-indigo {
+  background:
+    radial-gradient(90% 90% at 50% 85%, #5865f2 0%, rgba(56, 70, 198, 0.85) 52%, rgba(22, 28, 106, 0.98) 100%);
+}
+
+.dl-media-plum {
+  background:
+    radial-gradient(85% 90% at 82% 85%, #ec4899 0%, rgba(134, 48, 168, 0.74) 48%, rgba(44, 18, 72, 0.96) 100%);
+}
+
+.dl-media-teal {
+  background:
+    radial-gradient(88% 95% at 20% 88%, #10b981 0%, rgba(14, 107, 92, 0.84) 50%, rgba(9, 44, 48, 0.98) 100%);
+}
+
+.dl-home-btn-white {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  min-height: 48px;
-  padding: 0 26px;
-  border-radius: 9999px;
-  background: #47c7b1;
-  color: #091311;
-  font-weight: 700;
-  font-size: 15px;
-  transition: transform 140ms ease, background-color 140ms ease;
-}
-
-.dl-home-pill-primary:hover {
-  background: #67d9c5;
-  transform: translateY(-1px);
-}
-
-.dl-home-pill-secondary {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  min-height: 48px;
-  padding: 0 26px;
-  border-radius: 9999px;
-  background: rgba(244, 242, 236, 0.1);
-  border: 1px solid rgba(244, 242, 236, 0.22);
-  color: #f4f2ec;
+  gap: 10px;
+  min-height: 54px;
+  padding: 0 32px;
+  border-radius: 14px;
+  background: #ffffff;
+  color: #111214;
   font-weight: 600;
-  font-size: 15px;
+  font-size: 16px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
+  transition: transform 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
+}
+
+.dl-home-btn-white:hover {
+  background: #f2f3f5;
+  transform: translateY(-1px);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.28);
+}
+
+.dl-home-btn-blurple {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 54px;
+  padding: 0 32px;
+  border-radius: 14px;
+  background: #5865f2;
+  color: #ffffff;
+  font-weight: 600;
+  font-size: 16px;
+  box-shadow: 0 8px 24px rgba(88, 101, 242, 0.35);
   transition: transform 140ms ease, background-color 140ms ease;
 }
 
-.dl-home-pill-secondary:hover {
-  background: rgba(244, 242, 236, 0.17);
+.dl-home-btn-blurple:hover {
+  background: #4752c4;
   transform: translateY(-1px);
+}
+
+.dl-home-ribbon {
+  background: linear-gradient(90deg, rgba(64, 78, 214, 0.92), rgba(88, 101, 242, 0.95), rgba(64, 78, 214, 0.92));
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
 }
 
 .dl-home-marquee-track {
   display: flex;
   width: max-content;
-  gap: 36px;
-  animation: dl-marquee 26s linear infinite;
+  gap: 44px;
+  animation: dl-marquee 28s linear infinite;
 }
 
 .dl-home-marquee-track[data-paused="true"] {
   animation-play-state: paused;
+}
+
+.dl-home-footer {
+  background: linear-gradient(180deg, #1b227e 0%, #2f3bb4 48%, #4752d8 100%);
+}
+
+.dl-home-giant-wordmark {
+  font-family: 'Arial Black', 'Segoe UI Black', system-ui, -apple-system, sans-serif;
+  font-weight: 900;
+  letter-spacing: -0.045em;
+  line-height: 0.78;
+  font-size: clamp(4.2rem, 19.5vw, 17.5rem);
+  color: rgba(232, 236, 255, 0.9);
+  user-select: none;
+  text-align: center;
 }
 
 @keyframes dl-marquee {
@@ -537,8 +618,8 @@
   .dl-home-marquee-track {
     animation: none;
   }
-  .dl-home-pill-primary,
-  .dl-home-pill-secondary {
+  .dl-home-btn-white,
+  .dl-home-btn-blurple {
     transition: none;
   }
 }

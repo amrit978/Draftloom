@@ -15,7 +15,7 @@ test.describe('Draftloom UI and accessibility', () => {
     await page.goto('/');
     // 1. Verify bold Draftloom home page loads with zero axe violations
     await expect(
-      page.getByRole('heading', { name: /Design docs & diagrams that live in your folders/i })
+      page.getByRole('heading', { name: /Docs & diagrams that live in your folders/i })
     ).toBeVisible();
     await page.getByRole('button', { name: 'Pause scrolling banner' }).click();
     await expect(page.getByRole('button', { name: 'Play scrolling banner' })).toBeVisible();
@@ -32,7 +32,7 @@ test.describe('Draftloom UI and accessibility', () => {
     await page.setViewportSize({ width: 1440, height: 860 });
 
     // 2. Navigate from home page into the clean empty Projects dashboard
-    await page.getByRole('button', { name: 'Open Draftloom' }).click();
+    await page.getByRole('button', { name: 'Open App' }).first().click();
     await expect(page.getByRole('heading', { name: 'All projects' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Create your first project' })).toBeVisible();
     await expect(page.getByText('Event-Driven Order Platform')).toHaveCount(0);

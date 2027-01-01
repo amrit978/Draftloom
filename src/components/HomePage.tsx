@@ -1,19 +1,36 @@
-import { useState } from 'react';
-import { FolderOpen, Menu, Pause, Play, Plus, X } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import {
+  Download,
+  FileCode2,
+  Folder,
+  FolderOpen,
+  GitBranch,
+  Keyboard,
+  Menu,
+  MessageSquare,
+  Monitor,
+  Pause,
+  Play,
+  Plus,
+  Settings,
+  Terminal,
+  Upload,
+  X,
+} from 'lucide-react';
 import { getBackend } from '../backend';
+import type { ThemeMode } from '../core/model/types';
 import { useAppStore } from '../store/useAppStore';
 import { useEditorStore } from '../store/useEditorStore';
 
-const RIBBON_ITEMS = [
-  'LOCAL-FIRST FOLDERS',
-  'TWO-WAY DSL SYNC',
-  'AUTO-BENDING ARROWS',
-  'WCAG 2.2 AA',
-  'ZERO TELEMETRY',
-  'MIT LICENSED',
-];
+const RIBBON_WORDS = ['DRAFT', 'WEAVE', 'DIAGRAM', 'CODE', 'LOCAL', 'SHIP'];
 
-function DraftloomMark({ size = 28 }: { size?: number }) {
+function WovenDIcon({
+  size = 26,
+  fill = '#ffffff',
+}: {
+  size?: number;
+  fill?: string;
+}) {
   return (
     <svg
       width={size}
@@ -23,18 +40,17 @@ function DraftloomMark({ size = 28 }: { size?: number }) {
       aria-hidden="true"
       className="shrink-0"
     >
-      <rect x="4" y="4" width="120" height="120" rx="28" fill="#47C7B1" />
       <path
         d="M47 73 V32 H61 A32 32 0 0 1 61 96 H42.5"
-        stroke="#0A1412"
-        strokeWidth="9"
+        stroke={fill}
+        strokeWidth="10"
         strokeLinecap="butt"
         strokeLinejoin="miter"
       />
       <path
         d="M34 41.5 V82 H61 A18 18 0 0 0 61 46 H56.5"
-        stroke="#0A1412"
-        strokeWidth="9"
+        stroke={fill}
+        strokeWidth="10"
         strokeLinecap="butt"
         strokeLinejoin="miter"
       />
@@ -42,224 +58,20 @@ function DraftloomMark({ size = 28 }: { size?: number }) {
   );
 }
 
-/** Real vector preview of Draftloom's split canvas and auto-bending arrows. */
-function HeroProductPreview() {
-  return (
-    <div
-      className="w-full max-w-5xl mx-auto rounded-3xl overflow-hidden border shadow-2xl"
-      style={{
-        background: '#111817',
-        borderColor: 'rgba(244, 242, 236, 0.16)',
-        boxShadow: '0 32px 80px rgba(0, 0, 0, 0.55)',
-      }}
-    >
-      {/* Window bar */}
-      <div
-        className="flex items-center justify-between px-5 py-3 border-b text-xs"
-        style={{
-          background: '#161f1d',
-          borderColor: 'rgba(244, 242, 236, 0.1)',
-          color: '#b6c2bd',
-        }}
-      >
-        <div className="flex items-center gap-2.5">
-          <DraftloomMark size={18} />
-          <span className="font-semibold text-[#f4f2ec]">payments-service.dloom</span>
-        </div>
-        <div className="hidden sm:flex items-center gap-1 rounded-full p-0.5 bg-[#0c1211]">
-          <span className="px-3 py-1 rounded-full text-[#9eb0aa]">Document</span>
-          <span className="px-3 py-1 rounded-full bg-[#47c7b1] text-[#091311] font-semibold">
-            Both
-          </span>
-          <span className="px-3 py-1 rounded-full text-[#9eb0aa]">Canvas</span>
-        </div>
-        <span className="text-[#9eb0aa]">Saved locally</span>
-      </div>
-
-      {/* Split doc + canvas preview */}
-      <div className="grid md:grid-cols-12 min-h-[300px]">
-        <div
-          className="md:col-span-5 p-6 text-left border-b md:border-b-0 md:border-r space-y-3"
-          style={{ borderColor: 'rgba(244, 242, 236, 0.1)', background: '#141d1b' }}
-        >
-          <div className="text-lg font-bold text-[#f4f2ec]">Checkout Architecture</div>
-          <p className="text-sm leading-relaxed text-[#bac7c2]">
-            Every request enters the API gateway, writes an event to the queue, and updates the
-            order database. Linked notes stay in sync with the diagram beside this paragraph.
-          </p>
-          <div
-            className="rounded-xl px-4 py-3 text-xs leading-relaxed font-mono"
-            style={{
-              background: '#0c1312',
-              color: '#9ee8da',
-              border: '1px solid rgba(71, 199, 177, 0.24)',
-            }}
-          >
-            <div>gateway -&gt; queue : &quot;Publish&quot;</div>
-            <div>queue -&gt; worker : &quot;Consume&quot;</div>
-            <div>worker -&gt; db : &quot;Upsert&quot;</div>
-          </div>
-          <div className="flex flex-wrap gap-2 pt-1 text-xs">
-            <span className="px-2.5 py-1 rounded-md bg-[#1e2c29] text-[#cfe0da]">
-              doc.md
-            </span>
-            <span className="px-2.5 py-1 rounded-md bg-[#1e2c29] text-[#cfe0da]">
-              flow.dsl
-            </span>
-            <span className="px-2.5 py-1 rounded-md bg-[#1e2c29] text-[#cfe0da]">
-              flow.layout.json
-            </span>
-          </div>
-        </div>
-
-        <div className="md:col-span-7 p-4 sm:p-6 flex items-center justify-center bg-[#0f1615]">
-          <svg
-            viewBox="0 0 560 250"
-            className="w-full h-auto max-w-[540px]"
-            role="img"
-            aria-label="Preview diagram showing Gateway, Queue, Worker, and Database connected with rounded orthogonal arrows"
-          >
-            <defs>
-              <marker
-                id="heroArrow"
-                viewBox="0 0 10 10"
-                refX="9"
-                refY="5"
-                markerWidth="7"
-                markerHeight="7"
-                orient="auto"
-              >
-                <path d="M 0 1 L 9 5 L 0 9 z" fill="#47C7B1" />
-              </marker>
-            </defs>
-            {/* Orthogonal rounded connectors */}
-            <path
-              d="M 150 68 L 195 68 Q 203 68 203 76 L 203 108 Q 203 116 211 116 L 236 116"
-              fill="none"
-              stroke="#47C7B1"
-              strokeWidth="2.4"
-              markerEnd="url(#heroArrow)"
-            />
-            <path
-              d="M 350 116 L 382 116 Q 390 116 390 108 L 390 76 Q 390 68 398 68 L 418 68"
-              fill="none"
-              stroke="#47C7B1"
-              strokeWidth="2.4"
-              markerEnd="url(#heroArrow)"
-            />
-            <path
-              d="M 350 132 L 382 132 Q 390 132 390 140 L 390 174 Q 390 182 398 182 L 418 182"
-              fill="none"
-              stroke="#6c807b"
-              strokeWidth="2"
-              strokeDasharray="6 4"
-              markerEnd="url(#heroArrow)"
-            />
-            {/* Bend handle indicator */}
-            <circle cx="203" cy="92" r="5" fill="#47C7B1" stroke="#0f1615" strokeWidth="2" />
-
-            {/* Nodes */}
-            <rect
-              x="24"
-              y="38"
-              width="126"
-              height="60"
-              rx="14"
-              fill="#172422"
-              stroke="#47C7B1"
-              strokeWidth="1.8"
-            />
-            <text
-              x="87"
-              y="73"
-              textAnchor="middle"
-              fill="#f4f2ec"
-              fontSize="14"
-              fontWeight="600"
-            >
-              API Gateway
-            </text>
-
-            <rect
-              x="238"
-              y="92"
-              width="112"
-              height="62"
-              rx="14"
-              fill="transparent"
-              stroke="#9ee8da"
-              strokeWidth="1.8"
-            />
-            <text
-              x="294"
-              y="128"
-              textAnchor="middle"
-              fill="#f4f2ec"
-              fontSize="14"
-              fontWeight="600"
-            >
-              Event Queue
-            </text>
-
-            <rect
-              x="420"
-              y="38"
-              width="116"
-              height="60"
-              rx="14"
-              fill="#172422"
-              stroke="#6c807b"
-              strokeWidth="1.6"
-            />
-            <text
-              x="478"
-              y="73"
-              textAnchor="middle"
-              fill="#f4f2ec"
-              fontSize="14"
-              fontWeight="600"
-            >
-              Worker
-            </text>
-
-            <path
-              d="M 424 164 C 424 152 532 152 532 164 L 532 204 C 532 216 424 216 424 204 Z"
-              fill="#172422"
-              stroke="#6c807b"
-              strokeWidth="1.6"
-            />
-            <ellipse
-              cx="478"
-              cy="164"
-              rx="54"
-              ry="10"
-              fill="#1f312e"
-              stroke="#6c807b"
-              strokeWidth="1.6"
-            />
-            <text
-              x="478"
-              y="196"
-              textAnchor="middle"
-              fill="#f4f2ec"
-              fontSize="14"
-              fontWeight="600"
-            >
-              Orders DB
-            </text>
-          </svg>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 export function HomePage() {
-  const { setShowHome, setSection, openModal, refreshWorkspace } = useAppStore();
+  const { setShowHome, setSection, openModal, refreshWorkspace, theme, setTheme } = useAppStore();
   const openDocument = useEditorStore((s) => s.openDocument);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [marqueePaused, setMarqueePaused] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
   const [creating, setCreating] = useState(false);
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 120);
+    window.addEventListener('scroll', onScroll, { passive: true });
+    onScroll();
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
 
   const goToDashboard = (section: 'all' | 'templates' = 'all') => {
     setSection(section, null);
@@ -284,65 +96,75 @@ export function HomePage() {
   };
 
   return (
-    <div className="dl-home">
-      {/* Sticky top navigation */}
-      <header
-        className="sticky top-0 z-40 border-b"
-        style={{
-          background: 'rgba(11, 20, 19, 0.88)',
-          backdropFilter: 'blur(12px)',
-          borderColor: 'rgba(244, 242, 236, 0.08)',
-        }}
-      >
-        <div className="max-w-7xl mx-auto px-5 h-16 flex items-center justify-between gap-4">
+    <div className="dl-home" id="top">
+      {/* Top navigation bar (transparent over sky, floating pill logo & button on scroll) */}
+      <header className="fixed top-0 left-0 right-0 z-40 h-20 flex items-center">
+        <div className="w-full max-w-[1360px] mx-auto px-5 sm:px-8 flex items-center justify-between gap-4">
           <a
             href="#top"
-            className="flex items-center gap-2.5 text-[#f4f2ec] font-bold text-lg tracking-tight shrink-0"
+            className={`inline-flex items-center gap-2 font-bold text-lg tracking-tight shrink-0 transition-all duration-200 ${
+              scrolled
+                ? 'bg-white text-[#111214] px-4 py-2 rounded-full shadow-lg'
+                : 'text-white px-1 py-1'
+            }`}
           >
-            <DraftloomMark size={28} />
+            <WovenDIcon size={24} fill={scrolled ? '#111214' : '#ffffff'} />
             <span>Draftloom</span>
           </a>
 
-          <nav className="hidden md:flex items-center gap-7 text-sm font-medium text-[#d6e0dc]" aria-label="Primary">
-            <a href="#canvas" className="hover:text-white transition-colors">
-              Canvas
-            </a>
-            <a href="#dsl" className="hover:text-white transition-colors">
-              Diagrams as Code
-            </a>
-            <a href="#local-first" className="hover:text-white transition-colors">
-              Local-First
-            </a>
-            <button
-              type="button"
-              onClick={() => goToDashboard('all')}
-              className="hover:text-white transition-colors cursor-pointer"
+          {!scrolled && (
+            <nav
+              className="hidden lg:flex items-center gap-7 text-[15px] font-semibold text-white/95"
+              aria-label="Primary"
             >
-              Projects
-            </button>
-            <a
-              href="https://github.com/amrit978/Draftloom"
-              target="_blank"
-              rel="noreferrer"
-              className="hover:text-white transition-colors"
-            >
-              GitHub
-            </a>
-          </nav>
+              <a href="#canvas" className="hover:underline underline-offset-4">
+                Canvas
+              </a>
+              <a href="#arrows" className="hover:underline underline-offset-4">
+                Arrows
+              </a>
+              <a href="#dsl" className="hover:underline underline-offset-4">
+                DSL Sync
+              </a>
+              <a href="#docs" className="hover:underline underline-offset-4">
+                Docs
+              </a>
+              <a href="#local-first" className="hover:underline underline-offset-4">
+                Local-First
+              </a>
+              <button
+                type="button"
+                onClick={() => goToDashboard('all')}
+                className="hover:underline underline-offset-4 cursor-pointer"
+              >
+                Projects
+              </button>
+              <a
+                href="https://github.com/amrit978/Draftloom"
+                target="_blank"
+                rel="noreferrer"
+                className="hover:underline underline-offset-4"
+              >
+                GitHub
+              </a>
+            </nav>
+          )}
 
-          <div className="hidden md:flex items-center gap-3">
+          <div className="hidden lg:flex items-center shrink-0">
             <button
               type="button"
               onClick={() => goToDashboard('all')}
-              className="inline-flex items-center justify-center min-h-[38px] px-5 rounded-full bg-[#f4f2ec] text-[#091311] text-sm font-semibold hover:bg-white transition-colors cursor-pointer"
+              className="inline-flex items-center justify-center h-10 px-5 rounded-full bg-white text-[#111214] text-sm font-semibold shadow-sm hover:bg-[#f2f3f5] transition-colors cursor-pointer"
             >
-              Open Draftloom
+              Open App
             </button>
           </div>
 
           <button
             type="button"
-            className="md:hidden inline-flex items-center justify-center w-11 h-11 rounded-full text-[#f4f2ec] hover:bg-white/10 cursor-pointer"
+            className={`lg:hidden inline-flex items-center justify-center w-11 h-11 rounded-full cursor-pointer ${
+              scrolled ? 'bg-white text-[#111214] shadow-lg' : 'text-white hover:bg-white/15'
+            }`}
             aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
             aria-expanded={mobileMenuOpen}
             onClick={() => setMobileMenuOpen((v) => !v)}
@@ -353,23 +175,29 @@ export function HomePage() {
 
         {mobileMenuOpen && (
           <nav
-            className="md:hidden px-5 pb-5 pt-2 flex flex-col gap-3 border-t text-base font-medium text-[#e6edea]"
-            style={{ background: '#0d1716', borderColor: 'rgba(244,242,236,0.1)' }}
+            className="lg:hidden absolute top-20 left-4 right-4 rounded-3xl p-5 flex flex-col gap-2 text-base font-semibold text-white border border-white/15 shadow-2xl"
+            style={{ background: '#141964' }}
             aria-label="Mobile navigation"
           >
-            <a href="#canvas" onClick={() => setMobileMenuOpen(false)} className="py-2">
+            <a href="#canvas" onClick={() => setMobileMenuOpen(false)} className="py-2.5 px-2">
               Canvas
             </a>
-            <a href="#dsl" onClick={() => setMobileMenuOpen(false)} className="py-2">
-              Diagrams as Code
+            <a href="#arrows" onClick={() => setMobileMenuOpen(false)} className="py-2.5 px-2">
+              Arrows
             </a>
-            <a href="#local-first" onClick={() => setMobileMenuOpen(false)} className="py-2">
+            <a href="#dsl" onClick={() => setMobileMenuOpen(false)} className="py-2.5 px-2">
+              DSL Sync
+            </a>
+            <a href="#docs" onClick={() => setMobileMenuOpen(false)} className="py-2.5 px-2">
+              Docs
+            </a>
+            <a href="#local-first" onClick={() => setMobileMenuOpen(false)} className="py-2.5 px-2">
               Local-First
             </a>
             <button
               type="button"
               onClick={() => goToDashboard('all')}
-              className="py-2 text-left cursor-pointer"
+              className="py-2.5 px-2 text-left cursor-pointer"
             >
               Projects
             </button>
@@ -377,226 +205,268 @@ export function HomePage() {
               href="https://github.com/amrit978/Draftloom"
               target="_blank"
               rel="noreferrer"
-              className="py-2"
+              className="py-2.5 px-2"
             >
               GitHub
             </a>
             <button
               type="button"
               onClick={() => goToDashboard('all')}
-              className="dl-home-pill-primary mt-2 w-full cursor-pointer"
+              className="dl-home-btn-white mt-2 w-full cursor-pointer"
             >
-              Open Draftloom
+              Open App
             </button>
           </nav>
         )}
       </header>
 
-      <main id="top">
-        {/* Hero section */}
-        <section className="dl-home-hero px-5 pt-16 pb-20 sm:pt-24 sm:pb-28">
-          <div className="max-w-5xl mx-auto text-center">
-            <h1 className="text-4xl sm:text-6xl lg:text-7xl font-black tracking-tight leading-[1.02] text-[#f4f2ec] uppercase">
-              Design docs &amp; diagrams that live in your folders
-            </h1>
-            <p className="mt-6 max-w-2xl mx-auto text-base sm:text-xl leading-relaxed text-[#c6d3ce]">
-              Write technical specs beside interactive architecture diagrams and two-way DSL code.
-              Free, open source, offline by default, with zero accounts or paywalls.
-            </p>
-            <div className="mt-9 flex flex-col sm:flex-row items-center justify-center gap-3.5">
-              <button
-                type="button"
-                onClick={() => void handleCreateProject()}
-                disabled={creating}
-                className="dl-home-pill-primary w-full sm:w-auto cursor-pointer"
-              >
-                <Plus size={18} aria-hidden="true" />
-                {creating ? 'Creating project...' : 'Create a project'}
-              </button>
-              <button
-                type="button"
-                onClick={() => goToDashboard('all')}
-                className="dl-home-pill-secondary w-full sm:w-auto cursor-pointer"
-              >
-                <FolderOpen size={18} aria-hidden="true" />
-                Open projects dashboard
-              </button>
+      <main>
+        {/* HERO: exact asymmetric 2-column split + bottom centered dual CTAs */}
+        <section className="relative pt-24 pb-16 sm:pt-32 sm:pb-24 px-5 sm:px-8 overflow-x-clip">
+          <div className="max-w-[1300px] mx-auto grid lg:grid-cols-12 gap-8 lg:gap-6 items-center">
+            <div className="lg:col-span-5 text-left relative z-10">
+              <h1 className="dl-home-display text-[42px] sm:text-[54px] lg:text-[56px] text-white">
+                Docs &amp; diagrams that live in your folders
+              </h1>
+              <p className="mt-6 text-base sm:text-[19px] leading-[1.5] text-white/90 max-w-[460px] font-medium">
+                Draftloom is built for writing specs beside live architecture diagrams, auto-bending
+                arrows, and two-way DSL code. Free, open source, and offline by default.
+              </p>
+            </div>
+
+            <div className="lg:col-span-7 relative">
+              <img
+                src="/brand/hero-scene.jpg"
+                alt="Angled desktop monitor and phone showing Draftloom technical diagram canvas with glowing rounded shapes and arrow connectors"
+                width={1376}
+                height={768}
+                fetchPriority="high"
+                className="w-full h-auto object-cover lg:scale-[1.08]"
+                style={{
+                  mixBlendMode: 'lighten',
+                  maskImage:
+                    'radial-gradient(ellipse 78% 76% at 56% 50%, black 48%, transparent 94%)',
+                  WebkitMaskImage:
+                    'radial-gradient(ellipse 78% 76% at 56% 50%, black 48%, transparent 94%)',
+                }}
+              />
             </div>
           </div>
 
-          <div className="mt-14 sm:mt-16">
-            <HeroProductPreview />
+          {/* Centered dual rounded CTAs directly beneath hero columns */}
+          <div className="max-w-3xl mx-auto mt-10 sm:mt-14 flex flex-col sm:flex-row items-center justify-center gap-4">
+            <button
+              type="button"
+              onClick={() => void handleCreateProject()}
+              disabled={creating}
+              className="dl-home-btn-white w-full sm:w-auto cursor-pointer"
+            >
+              <Plus size={19} aria-hidden="true" />
+              {creating ? 'Creating project...' : 'Create a project'}
+            </button>
+            <button
+              type="button"
+              onClick={() => goToDashboard('all')}
+              className="dl-home-btn-blurple w-full sm:w-auto cursor-pointer"
+            >
+              <FolderOpen size={19} aria-hidden="true" />
+              Open Draftloom in your browser
+            </button>
           </div>
         </section>
 
-        {/* Feature band 1: Canvas & auto-bending arrows */}
-        <section id="canvas" className="px-5 py-10 sm:py-16">
-          <div className="max-w-6xl mx-auto dl-home-showcase-card-teal p-6 sm:p-10 lg:p-14 grid lg:grid-cols-12 gap-10 items-center">
-            <div className="lg:col-span-7 rounded-2xl p-6 bg-[#0a1312] border border-[#47c7b1]/20">
-              <svg
-                viewBox="0 0 480 260"
-                className="w-full h-auto"
-                role="img"
-                aria-label="Freeform canvas diagram showing blank transparent shapes and an auto-bending orthogonal arrow"
-              >
-                <defs>
-                  <marker
-                    id="featArrow"
-                    viewBox="0 0 10 10"
-                    refX="9"
-                    refY="5"
-                    markerWidth="7"
-                    markerHeight="7"
-                    orient="auto"
+        {/* CARD 1: Media LEFT (magenta) -> Text RIGHT */}
+        <section id="canvas" className="px-5 sm:px-8 py-10 sm:py-16">
+          <div className="max-w-[1220px] mx-auto dl-home-card-outer">
+            <div className="grid lg:grid-cols-12 gap-8 lg:gap-12 items-center">
+              <div className="lg:col-span-7 dl-home-card-media dl-media-magenta">
+                <div className="relative w-full max-w-[460px] flex flex-col items-center gap-5">
+                  {/* Mock floating shape-picker card */}
+                  <div className="w-full rounded-[28px] bg-[#1e1f22]/95 border border-white/15 p-5 shadow-2xl">
+                    <div className="flex items-center justify-between text-xs font-semibold text-white/75 mb-4">
+                      <span>Shapes &amp; Icons</span>
+                      <span className="px-2.5 py-0.5 rounded-full bg-[#47c7b1]/20 text-[#86efdb]">
+                        Transparent
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-4 gap-3">
+                      {['Rect', 'Round', 'Circle', 'Diamond', 'Hex', 'DB', 'Cloud', 'Queue'].map(
+                        (name, idx) => (
+                          <div
+                            key={name}
+                            className={`rounded-xl py-3 text-center text-xs font-semibold border ${
+                              idx === 5
+                                ? 'bg-[#5865f2] border-[#8ea1ff] text-white'
+                                : 'bg-white/5 border-white/12 text-white/85'
+                            }`}
+                          >
+                            {name}
+                          </div>
+                        )
+                      )}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => openModal('icons')}
+                    className="inline-flex items-center gap-2 px-6 py-3 rounded-2xl bg-[#5865f2] hover:bg-[#4752c4] text-white text-sm font-semibold shadow-xl transition-colors cursor-pointer"
                   >
-                    <path d="M 0 1 L 9 5 L 0 9 z" fill="#47C7B1" />
-                  </marker>
-                </defs>
-                {/* Standalone free bending arrow */}
-                <path
-                  d="M 54 64 L 152 64 Q 160 64 160 72 L 160 176 Q 160 184 168 184 L 246 184"
-                  fill="none"
-                  stroke="#47C7B1"
-                  strokeWidth="2.8"
-                  markerEnd="url(#featArrow)"
-                />
-                <circle cx="54" cy="64" r="6" fill="#0a1312" stroke="#47C7B1" strokeWidth="2.5" />
-                <circle cx="160" cy="124" r="6" fill="#47C7B1" stroke="#0a1312" strokeWidth="2" />
-                {/* Freehand stroke */}
-                <path
-                  d="M 46 212 C 92 192, 130 232, 178 214"
-                  fill="none"
-                  stroke="#9ee8da"
-                  strokeWidth="4"
-                  strokeLinecap="round"
-                />
-                {/* Morphable shapes */}
-                <rect
-                  x="262"
-                  y="36"
-                  width="172"
-                  height="74"
-                  rx="12"
-                  fill="transparent"
-                  stroke="#f4f2ec"
-                  strokeWidth="2"
-                />
-                <ellipse
-                  cx="348"
-                  cy="184"
-                  rx="82"
-                  ry="42"
-                  fill="rgba(71,199,177,0.12)"
-                  stroke="#47C7B1"
-                  strokeWidth="2"
-                />
-                <path
-                  d="M 348 110 L 348 140"
-                  fill="none"
-                  stroke="#f4f2ec"
-                  strokeWidth="2"
-                  markerEnd="url(#featArrow)"
-                />
-              </svg>
-            </div>
-            <div className="lg:col-span-5 text-left space-y-4">
-              <h2 className="text-3xl sm:text-4xl font-black tracking-tight uppercase leading-[1.06] text-[#f4f2ec]">
-                Draw freely with arrows that bend
-              </h2>
-              <p className="text-base sm:text-lg leading-relaxed text-[#c6d3ce]">
-                Drop blank shapes with crisp outlines, sketch with the pen and eraser dock, or drag
-                arrows anywhere on empty canvas. Slide the center bend handle to reshape elbows or
-                curves in real time.
-              </p>
-              <button
-                type="button"
-                onClick={() => void handleCreateProject()}
-                className="dl-home-pill-secondary mt-2 cursor-pointer"
-              >
-                Start a blank canvas
-              </button>
+                    <Upload size={16} aria-hidden="true" />
+                    Browse Icon Palette
+                  </button>
+                </div>
+              </div>
+
+              <div className="lg:col-span-5 px-4 sm:px-6 py-2 lg:pr-10 text-left space-y-5">
+                <h2 className="dl-home-display text-3xl sm:text-[42px] text-white">
+                  Make your diagrams stand out
+                </h2>
+                <p className="text-base sm:text-[18px] leading-[1.55] text-white/88 font-medium">
+                  Start with clean blank shapes, morph any node in place without losing connectors,
+                  switch between transparent and filled styles, or drop in sanitized custom SVGs and
+                  cloud icons.
+                </p>
+              </div>
             </div>
           </div>
         </section>
 
-        {/* Feature band 2: Two-way DSL & Markdown */}
-        <section id="dsl" className="px-5 py-10 sm:py-16">
-          <div className="max-w-6xl mx-auto dl-home-showcase-card p-6 sm:p-10 lg:p-14 grid lg:grid-cols-12 gap-10 items-center">
-            <div className="lg:col-span-5 order-2 lg:order-1 text-left space-y-4">
-              <h2 className="text-3xl sm:text-4xl font-black tracking-tight uppercase leading-[1.06] text-[#f4f2ec]">
-                Code updates the canvas. Canvas updates code.
-              </h2>
-              <p className="text-base sm:text-lg leading-relaxed text-[#c6d3ce]">
-                Write flowcharts, cloud architecture, sequence diagrams, ER schemas, and BPMN
-                swimlanes in a readable DSL. Invalid syntax keeps the last valid diagram intact
-                until you finish typing.
-              </p>
-              <button
-                type="button"
-                onClick={() => openModal('help')}
-                className="dl-home-pill-secondary mt-2 cursor-pointer"
-              >
-                View shortcuts &amp; DSL guide
-              </button>
-            </div>
-            <div className="lg:col-span-7 order-1 lg:order-2 rounded-2xl p-6 bg-[#0b1211] border border-white/12 font-mono text-sm leading-relaxed text-left overflow-x-auto">
-              <div className="text-[#8ba19a]">// architecture.dsl</div>
-              <div className="mt-2 text-[#47c7b1]">diagram architecture &quot;Order Pipeline&quot;</div>
-              <div className="text-[#d6e0dc]">direction right</div>
-              <div className="mt-3 text-[#f4f2ec]">edge &quot;CDN&quot; [icon: aws/cloudfront]</div>
-              <div className="text-[#f4f2ec]">api &quot;Gateway&quot; [icon: aws/api-gateway]</div>
-              <div className="text-[#f4f2ec]">db &quot;Orders&quot; [shape: cylinder]</div>
-              <div className="mt-3 text-[#9ee8da]">edge -&gt; api : &quot;HTTPS&quot;</div>
-              <div className="text-[#9ee8da]">api -&gt; db : &quot;Write&quot;</div>
+        {/* CARD 2: Text LEFT -> Media RIGHT (emerald) */}
+        <section id="arrows" className="px-5 sm:px-8 py-10 sm:py-16">
+          <div className="max-w-[1220px] mx-auto dl-home-card-outer">
+            <div className="grid lg:grid-cols-12 gap-8 lg:gap-12 items-center">
+              <div className="lg:col-span-5 order-2 lg:order-1 px-4 sm:px-6 py-2 lg:pl-10 text-left space-y-5">
+                <h2 className="dl-home-display text-3xl sm:text-[42px] text-white">
+                  Bend arrows anywhere you draw
+                </h2>
+                <p className="text-base sm:text-[18px] leading-[1.55] text-white/88 font-medium">
+                  Draw straight, curved, or auto-bending orthogonal arrows freely on empty canvas
+                  with no helper box required. Drag the center handle to reshape elbows or arcs, or
+                  sketch freely with the pen and eraser dock.
+                </p>
+              </div>
+
+              <div className="lg:col-span-7 order-1 lg:order-2 dl-home-card-media dl-media-emerald">
+                <div className="w-full max-w-[490px] rounded-[28px] bg-[#111716]/92 border border-white/15 p-5 shadow-2xl">
+                  <svg
+                    viewBox="0 0 440 230"
+                    className="w-full h-auto"
+                    role="img"
+                    aria-label="Free auto-bending elbow arrow with draggable endpoint dots and center bend handle"
+                  >
+                    <defs>
+                      <marker
+                        id="cardArrow"
+                        viewBox="0 0 10 10"
+                        refX="9"
+                        refY="5"
+                        markerWidth="7"
+                        markerHeight="7"
+                        orient="auto"
+                      >
+                        <path d="M 0 1 L 9 5 L 0 9 z" fill="#47C7B1" />
+                      </marker>
+                    </defs>
+                    <path
+                      d="M 48 56 L 176 56 Q 186 56 186 66 L 186 154 Q 186 164 196 164 L 386 164"
+                      fill="none"
+                      stroke="#47C7B1"
+                      strokeWidth="4"
+                      markerEnd="url(#cardArrow)"
+                    />
+                    <circle cx="48" cy="56" r="8" fill="#111716" stroke="#47C7B1" strokeWidth="3" />
+                    <circle cx="186" cy="110" r="8" fill="#47C7B1" stroke="#111716" strokeWidth="3" />
+                    <circle cx="386" cy="164" r="8" fill="#111716" stroke="#47C7B1" strokeWidth="3" />
+                    <path
+                      d="M 52 192 C 98 168, 134 212, 184 188"
+                      fill="none"
+                      stroke="#e6faf5"
+                      strokeWidth="5"
+                      strokeLinecap="round"
+                    />
+                    <rect
+                      x="252"
+                      y="32"
+                      width="144"
+                      height="66"
+                      rx="14"
+                      fill="transparent"
+                      stroke="#ffffff"
+                      strokeWidth="2.5"
+                    />
+                  </svg>
+                  <div className="mt-3 flex items-center justify-center gap-2 text-xs font-semibold">
+                    <span className="px-3 py-1 rounded-full bg-[#47c7b1] text-[#0b1312]">
+                      Elbow (bend)
+                    </span>
+                    <span className="px-3 py-1 rounded-full bg-white/10 text-white/85">
+                      Arc (curve)
+                    </span>
+                    <span className="px-3 py-1 rounded-full bg-white/10 text-white/85">
+                      Straight
+                    </span>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
         </section>
 
-        {/* Feature band 3: Local-first plain folders */}
-        <section id="local-first" className="px-5 py-10 sm:py-16">
-          <div className="max-w-6xl mx-auto dl-home-showcase-card-warm p-6 sm:p-10 lg:p-14 grid lg:grid-cols-12 gap-10 items-center">
-            <div className="lg:col-span-6 rounded-2xl p-6 bg-[#0a1010] border border-white/10 font-mono text-sm text-[#d6e0dc] space-y-2 text-left">
-              <div className="font-semibold text-[#47c7b1]">my-system.dloom/</div>
-              <div className="pl-5">doc.md</div>
-              <div className="pl-5">meta.json</div>
-              <div className="pl-5">diagrams/</div>
-              <div className="pl-10 text-[#9ee8da]">architecture.dsl</div>
-              <div className="pl-10 text-[#9ee8da]">architecture.layout.json</div>
-              <div className="pl-5">assets/</div>
-            </div>
-            <div className="lg:col-span-6 text-left space-y-4">
-              <h2 className="text-3xl sm:text-4xl font-black tracking-tight uppercase leading-[1.06] text-[#f4f2ec]">
-                Your files stay yours forever
-              </h2>
-              <p className="text-base sm:text-lg leading-relaxed text-[#c6d3ce]">
-                Every project is a plain folder on disk with Markdown, DSL structure, layout JSON,
-                and assets. Diff it in Git, back it up anywhere, and open it years from now without
-                a cloud account.
-              </p>
+        {/* CARD 3: Media LEFT (indigo) -> Text RIGHT */}
+        <section id="dsl" className="px-5 sm:px-8 py-10 sm:py-16">
+          <div className="max-w-[1220px] mx-auto dl-home-card-outer">
+            <div className="grid lg:grid-cols-12 gap-8 lg:gap-12 items-center">
+              <div className="lg:col-span-7 dl-home-card-media dl-media-indigo">
+                <div className="w-full max-w-[460px] flex flex-col sm:flex-row items-stretch gap-4">
+                  <div className="flex-1 rounded-2xl bg-[#111218] border border-white/12 p-4 font-mono text-xs leading-relaxed text-left shadow-2xl">
+                    <div className="text-white/55 mb-2 flex items-center gap-1.5">
+                      <FileCode2 size={14} aria-hidden="true" />
+                      <span>architecture.dsl</span>
+                    </div>
+                    <div className="text-[#8ea1ff]">diagram architecture</div>
+                    <div className="text-white/90 mt-2">api &quot;Gateway&quot;</div>
+                    <div className="text-white/90">queue &quot;Events&quot;</div>
+                    <div className="text-white/90">db &quot;Orders&quot;</div>
+                    <div className="text-[#47c7b1] mt-2">api -&gt; queue</div>
+                    <div className="text-[#47c7b1]">queue -&gt; db</div>
+                  </div>
+                  <div className="flex flex-col justify-center gap-2.5">
+                    <span className="px-4 py-2.5 rounded-2xl bg-[#5865f2] text-white text-sm font-semibold shadow-lg">
+                      Two-way sync
+                    </span>
+                    <span className="px-4 py-2.5 rounded-2xl bg-[#1e1f22] text-white/90 text-xs font-medium border border-white/10 shadow-lg">
+                      Invalid code keeps last valid canvas
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="lg:col-span-5 px-4 sm:px-6 py-2 lg:pr-10 text-left space-y-5">
+                <h2 className="dl-home-display text-3xl sm:text-[42px] text-white">
+                  Write code, watch it draw itself
+                </h2>
+                <p className="text-base sm:text-[18px] leading-[1.55] text-white/88 font-medium">
+                  Build flowcharts, cloud architecture, sequence diagrams, ER schemas, and BPMN
+                  swimlanes with a readable DSL. Manual positions stay intact every time you re-parse.
+                </p>
+              </div>
             </div>
           </div>
         </section>
 
-        {/* Pausable ribbon marquee */}
-        <div
-          className="border-y py-5 my-12 overflow-hidden relative"
-          style={{
-            background: '#47c7b1',
-            color: '#091311',
-            borderColor: 'rgba(255,255,255,0.1)',
-          }}
-        >
+        {/* FULL-WIDTH MARQUEE RIBBON (matches Discord PLAY / CHAT / HANG OUT band) */}
+        <div className="dl-home-ribbon my-10 sm:my-14 py-5 overflow-hidden">
           <div className="flex items-center">
             <div className="flex-1 overflow-hidden">
               <div
-                className="dl-home-marquee-track font-black text-lg sm:text-2xl tracking-tight"
+                className="dl-home-marquee-track dl-home-display text-3xl sm:text-5xl text-white"
                 data-paused={marqueePaused ? 'true' : 'false'}
               >
-                {[...RIBBON_ITEMS, ...RIBBON_ITEMS, ...RIBBON_ITEMS, ...RIBBON_ITEMS].map(
-                  (item, idx) => (
-                    <span key={`${item}-${idx}`} className="flex items-center gap-9 whitespace-nowrap">
-                      <span>{item}</span>
-                      <span aria-hidden="true">/</span>
+                {[...RIBBON_WORDS, ...RIBBON_WORDS, ...RIBBON_WORDS, ...RIBBON_WORDS].map(
+                  (word, idx) => (
+                    <span key={`${word}-${idx}`} className="inline-flex items-center gap-10 whitespace-nowrap">
+                      <span>{word}</span>
+                      <WovenDIcon size={34} fill="#ffffff" />
                     </span>
                   )
                 )}
@@ -606,130 +476,369 @@ export function HomePage() {
               type="button"
               onClick={() => setMarqueePaused((p) => !p)}
               aria-label={marqueePaused ? 'Play scrolling banner' : 'Pause scrolling banner'}
-              className="mr-4 ml-2 shrink-0 w-9 h-9 rounded-full flex items-center justify-center bg-[#091311]/15 hover:bg-[#091311]/25 cursor-pointer"
+              className="mr-5 ml-2 shrink-0 w-10 h-10 rounded-full flex items-center justify-center bg-black/25 hover:bg-black/40 text-white cursor-pointer"
             >
               {marqueePaused ? <Play size={16} aria-hidden="true" /> : <Pause size={16} aria-hidden="true" />}
             </button>
           </div>
         </div>
 
-        {/* Final bold CTA */}
-        <section className="px-5 py-20 sm:py-28 text-center">
-          <div className="max-w-3xl mx-auto space-y-6">
-            <h2 className="text-4xl sm:text-6xl font-black tracking-tight uppercase leading-[1.03] text-[#f4f2ec]">
-              Start your next project locally
+        {/* CARD 4: Text LEFT -> Media RIGHT (plum) */}
+        <section id="docs" className="px-5 sm:px-8 py-10 sm:py-16">
+          <div className="max-w-[1220px] mx-auto dl-home-card-outer">
+            <div className="grid lg:grid-cols-12 gap-8 lg:gap-12 items-center">
+              <div className="lg:col-span-5 order-2 lg:order-1 px-4 sm:px-6 py-2 lg:pl-10 text-left space-y-5">
+                <h2 className="dl-home-display text-3xl sm:text-[42px] text-white">
+                  Specs, wikilinks &amp; comments together
+                </h2>
+                <p className="text-base sm:text-[18px] leading-[1.55] text-white/88 font-medium">
+                  Draft Markdown documents with tables, checklists, callouts, highlighted code, and
+                  live diagram embeds right beside your canvas. Pin offline comments anywhere on a
+                  design.
+                </p>
+              </div>
+
+              <div className="lg:col-span-7 order-1 lg:order-2 dl-home-card-media dl-media-plum">
+                <div className="w-full max-w-[380px] rounded-[28px] bg-[#141418] border border-white/15 p-5 shadow-2xl space-y-3 text-left">
+                  <div className="text-xs font-semibold text-white/60">Design Spec</div>
+                  <div className="text-lg font-bold text-white">Retry &amp; Dead-Letter Policy</div>
+                  <p className="text-sm text-white/80 leading-relaxed">
+                    Linked from <span className="text-[#a5b4fc] font-medium">[[Orders-Service]]</span>{' '}
+                    and backed by a live embedded diagram.
+                  </p>
+                  <div className="rounded-xl bg-white/8 border border-white/10 p-3 flex items-start gap-2.5">
+                    <MessageSquare size={16} className="text-[#47c7b1] shrink-0 mt-0.5" aria-hidden="true" />
+                    <div className="text-xs text-white/90">
+                      <div className="font-semibold">Pinned offline comment</div>
+                      <div className="text-white/70 mt-0.5">Verify exponential backoff cap at 60s.</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* CARD 5: Media LEFT (teal) -> Text RIGHT */}
+        <section id="local-first" className="px-5 sm:px-8 py-10 sm:py-16">
+          <div className="max-w-[1220px] mx-auto dl-home-card-outer">
+            <div className="grid lg:grid-cols-12 gap-8 lg:gap-12 items-center">
+              <div className="lg:col-span-7 dl-home-card-media dl-media-teal">
+                <div className="w-full max-w-[400px] rounded-[28px] bg-[#101514] border border-white/15 p-6 shadow-2xl font-mono text-sm text-left space-y-2.5">
+                  <div className="flex items-center gap-2 text-[#47c7b1] font-semibold">
+                    <Folder size={16} aria-hidden="true" />
+                    <span>my-project.dloom/</span>
+                  </div>
+                  <div className="pl-6 text-white/90">doc.md</div>
+                  <div className="pl-6 text-white/90">meta.json</div>
+                  <div className="pl-6 text-white/90">diagrams/architecture.dsl</div>
+                  <div className="pl-6 text-white/90">diagrams/architecture.layout.json</div>
+                  <div className="pl-6 text-white/70">assets/</div>
+                  <div className="pt-3 mt-2 border-t border-white/10 flex items-center gap-2 text-xs text-[#86efdb] font-sans font-semibold">
+                    <GitBranch size={14} aria-hidden="true" />
+                    <span>Git-friendly plain files with snapshot history</span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="lg:col-span-5 px-4 sm:px-6 py-2 lg:pr-10 text-left space-y-5">
+                <h2 className="dl-home-display text-3xl sm:text-[42px] text-white">
+                  Always keep total ownership
+                </h2>
+                <p className="text-base sm:text-[18px] leading-[1.55] text-white/88 font-medium">
+                  No cloud lock-in, no subscriptions, no telemetry. Every project is an ordinary
+                  folder you can version with Git, inspect with any editor, and open offline forever.
+                </p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* CARD 6: Text LEFT -> Media RIGHT (indigo vertical platform badges, exact Discord rhythm) */}
+        <section className="px-5 sm:px-8 py-10 sm:py-16">
+          <div className="max-w-[1220px] mx-auto dl-home-card-outer">
+            <div className="grid lg:grid-cols-12 gap-8 lg:gap-12 items-center">
+              <div className="lg:col-span-5 order-2 lg:order-1 px-4 sm:px-6 py-2 lg:pl-10 text-left space-y-5">
+                <h2 className="dl-home-display text-3xl sm:text-[42px] text-white">
+                  Wherever you build, draft right here
+                </h2>
+                <p className="text-base sm:text-[18px] leading-[1.55] text-white/88 font-medium">
+                  Run Draftloom as a local Tauri desktop app on Windows, macOS, and Linux, or open
+                  it in the browser. Import Mermaid, SQL DDL, and draw.io; export SVG, PNG, PDF, and
+                  Markdown.
+                </p>
+              </div>
+
+              <div className="lg:col-span-7 order-1 lg:order-2 dl-home-card-media dl-media-indigo">
+                <div className="w-full max-w-[440px] flex flex-col gap-3.5 items-start sm:pl-6">
+                  {[
+                    { icon: Monitor, label: 'Windows / macOS / Linux Desktop (Tauri v2)' },
+                    { icon: Terminal, label: 'Browser Preview (Zero Install)' },
+                    { icon: Download, label: 'Export SVG, PNG, PDF & Markdown' },
+                    { icon: Upload, label: 'Import Mermaid, SQL DDL & draw.io' },
+                    { icon: Keyboard, label: 'Full Keyboard Control & WCAG 2.2 AA' },
+                  ].map(({ icon: Icon, label }) => (
+                    <div
+                      key={label}
+                      className="flex items-center gap-3.5 rounded-full bg-white/12 border border-white/15 pr-5 pl-2 py-2 text-sm font-semibold text-white backdrop-blur-sm"
+                    >
+                      <span className="w-9 h-9 rounded-full bg-white text-[#1a2081] flex items-center justify-center shrink-0">
+                        <Icon size={17} aria-hidden="true" />
+                      </span>
+                      <span>{label}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Bottom CTA section + seamless bottom-edge 3D diorama */}
+        <section className="relative pt-20 sm:pt-28 text-center overflow-hidden">
+          <div className="relative z-10 max-w-5xl mx-auto px-5 pb-6">
+            <h2 className="dl-home-display text-3xl sm:text-[52px] text-white">
+              You can&apos;t scroll anymore.
+              <br />
+              Better go draft.
             </h2>
-            <p className="text-base sm:text-lg text-[#c6d3ce]">
-              A clean workspace with zero preloaded clutter. Create a project and sketch right away.
-            </p>
-            <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-3.5">
+            <div className="mt-10 flex justify-center">
               <button
                 type="button"
                 onClick={() => void handleCreateProject()}
                 disabled={creating}
-                className="dl-home-pill-primary w-full sm:w-auto cursor-pointer"
+                className="dl-home-btn-white cursor-pointer"
               >
-                <Plus size={18} aria-hidden="true" />
-                {creating ? 'Creating project...' : 'Create project'}
-              </button>
-              <button
-                type="button"
-                onClick={() => goToDashboard('all')}
-                className="dl-home-pill-secondary w-full sm:w-auto cursor-pointer"
-              >
-                Go to dashboard
+                <Plus size={19} aria-hidden="true" />
+                {creating ? 'Creating project...' : 'Create a project'}
               </button>
             </div>
+          </div>
+
+          <div className="w-full -mt-4 sm:-mt-8">
+            <img
+              src="/brand/footer-scene.jpg"
+              alt="Floating geometric diagram shapes, drafting stylus, and cyan-magenta connector ribbons along the horizon"
+              width={1376}
+              height={768}
+              loading="lazy"
+              className="w-full max-h-[340px] object-cover object-bottom block"
+              style={{
+                maskImage: 'linear-gradient(to bottom, transparent 0%, black 38%, black 100%)',
+                WebkitMaskImage:
+                  'linear-gradient(to bottom, transparent 0%, black 38%, black 100%)',
+              }}
+            />
           </div>
         </section>
       </main>
 
-      {/* Footer */}
-      <footer
-        className="border-t px-5 py-14"
-        style={{
-          background: '#0d1716',
-          borderColor: 'rgba(244, 242, 236, 0.1)',
-        }}
-      >
-        <div className="max-w-6xl mx-auto grid grid-cols-2 sm:grid-cols-4 gap-10 text-sm">
-          <div className="col-span-2 sm:col-span-1 space-y-3">
-            <div className="flex items-center gap-2.5 text-[#f4f2ec] font-bold text-lg">
-              <DraftloomMark size={26} />
-              <span>Draftloom</span>
+      {/* Discord-matched full-bleed royal-indigo footer with giant edge-to-edge wordmark */}
+      <footer className="dl-home-footer pt-16 sm:pt-20 overflow-hidden">
+        <div className="max-w-[1260px] mx-auto px-5 sm:px-8 grid grid-cols-2 md:grid-cols-12 gap-10 pb-16 sm:pb-20 text-sm">
+          {/* Brand + Language/Theme dropdown + icons */}
+          <div className="col-span-2 md:col-span-4 space-y-6">
+            <a
+              href="#top"
+              aria-label="Draftloom back to top"
+              className="inline-flex items-center gap-2.5 text-white font-bold text-xl"
+            >
+              <WovenDIcon size={36} fill="#ffffff" />
+            </a>
+
+            <div className="space-y-2 max-w-[220px]">
+              <label htmlFor="home-theme-select" className="block text-xs font-semibold text-white/75">
+                App Theme
+              </label>
+              <select
+                id="home-theme-select"
+                value={theme}
+                onChange={(e) => setTheme(e.target.value as ThemeMode)}
+                className="w-full h-11 rounded-xl bg-white/15 border border-white/20 px-3.5 text-sm font-medium text-white cursor-pointer"
+              >
+                <option value="light" className="text-[#111214]">
+                  Light
+                </option>
+                <option value="dark" className="text-[#111214]">
+                  Dark
+                </option>
+                <option value="high-contrast" className="text-[#111214]">
+                  High contrast
+                </option>
+                <option value="colorblind" className="text-[#111214]">
+                  Color-blind safe
+                </option>
+              </select>
             </div>
-            <p className="text-[#9eb0aa] leading-relaxed">
-              Free, open-source, local-first docs and diagrams. MIT licensed.
-            </p>
+
+            <div className="space-y-2">
+              <div className="text-xs font-semibold text-white/75">Quick Links</div>
+              <div className="flex items-center gap-4 text-white">
+                <a
+                  href="https://github.com/amrit978/Draftloom"
+                  target="_blank"
+                  rel="noreferrer"
+                  aria-label="Draftloom GitHub repository"
+                  className="hover:opacity-75 transition-opacity"
+                >
+                  <GitBranch size={20} aria-hidden="true" />
+                </a>
+                <button
+                  type="button"
+                  aria-label="Keyboard shortcuts"
+                  onClick={() => openModal('help')}
+                  className="hover:opacity-75 transition-opacity cursor-pointer"
+                >
+                  <Keyboard size={20} aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  aria-label="Import and export"
+                  onClick={() => openModal('export-import')}
+                  className="hover:opacity-75 transition-opacity cursor-pointer"
+                >
+                  <Download size={20} aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  aria-label="App settings"
+                  onClick={() => openModal('settings')}
+                  className="hover:opacity-75 transition-opacity cursor-pointer"
+                >
+                  <Settings size={20} aria-hidden="true" />
+                </button>
+              </div>
+            </div>
           </div>
 
-          <div className="space-y-2.5">
-            <div className="font-semibold text-[#f4f2ec]">Workspace</div>
-            <ul className="space-y-2 text-[#b6c2bd]">
+          <div className="md:col-span-2 space-y-3">
+            <h3 className="text-xs font-semibold text-white/65">Product</h3>
+            <ul className="space-y-2.5 text-white font-medium">
               <li>
-                <button type="button" onClick={() => goToDashboard('all')} className="hover:text-white cursor-pointer">
-                  Projects dashboard
+                <button type="button" onClick={() => goToDashboard('all')} className="hover:underline cursor-pointer">
+                  Open App
                 </button>
               </li>
               <li>
-                <button type="button" onClick={() => void handleCreateProject()} className="hover:text-white cursor-pointer">
-                  Create project
+                <button type="button" onClick={() => void handleCreateProject()} className="hover:underline cursor-pointer">
+                  Create Project
                 </button>
               </li>
               <li>
-                <button type="button" onClick={() => openModal('export-import')} className="hover:text-white cursor-pointer">
+                <button type="button" onClick={() => openModal('export-import')} className="hover:underline cursor-pointer">
                   Import &amp; Export
                 </button>
               </li>
-            </ul>
-          </div>
-
-          <div className="space-y-2.5">
-            <div className="font-semibold text-[#f4f2ec]">Explore</div>
-            <ul className="space-y-2 text-[#b6c2bd]">
               <li>
-                <a href="#canvas" className="hover:text-white">
-                  Canvas &amp; arrows
-                </a>
-              </li>
-              <li>
-                <a href="#dsl" className="hover:text-white">
-                  Two-way DSL
-                </a>
-              </li>
-              <li>
-                <a href="#local-first" className="hover:text-white">
-                  Local-first storage
-                </a>
+                <button type="button" onClick={() => openModal('icons')} className="hover:underline cursor-pointer">
+                  Icon Palette
+                </button>
               </li>
             </ul>
           </div>
 
-          <div className="space-y-2.5">
-            <div className="font-semibold text-[#f4f2ec]">Project</div>
-            <ul className="space-y-2 text-[#b6c2bd]">
+          <div className="md:col-span-2 space-y-3">
+            <h3 className="text-xs font-semibold text-white/65">Features</h3>
+            <ul className="space-y-2.5 text-white font-medium">
+              <li>
+                <a href="#canvas" className="hover:underline">
+                  Canvas &amp; Shapes
+                </a>
+              </li>
+              <li>
+                <a href="#arrows" className="hover:underline">
+                  Auto-Bending Arrows
+                </a>
+              </li>
+              <li>
+                <a href="#dsl" className="hover:underline">
+                  Two-Way DSL
+                </a>
+              </li>
+              <li>
+                <a href="#docs" className="hover:underline">
+                  Markdown Specs
+                </a>
+              </li>
+            </ul>
+          </div>
+
+          <div className="md:col-span-2 space-y-3">
+            <h3 className="text-xs font-semibold text-white/65">Resources</h3>
+            <ul className="space-y-2.5 text-white font-medium">
+              <li>
+                <button type="button" onClick={() => openModal('help')} className="hover:underline cursor-pointer">
+                  Shortcuts &amp; DSL
+                </button>
+              </li>
+              <li>
+                <a href="#local-first" className="hover:underline">
+                  Folder Format
+                </a>
+              </li>
+              <li>
+                <button type="button" onClick={() => openModal('settings')} className="hover:underline cursor-pointer">
+                  Accessibility
+                </button>
+              </li>
+              <li>
+                <button type="button" onClick={() => openModal('ai')} className="hover:underline cursor-pointer">
+                  Optional AI
+                </button>
+              </li>
+            </ul>
+          </div>
+
+          <div className="md:col-span-2 space-y-3">
+            <h3 className="text-xs font-semibold text-white/65">Open Source</h3>
+            <ul className="space-y-2.5 text-white font-medium">
               <li>
                 <a
                   href="https://github.com/amrit978/Draftloom"
                   target="_blank"
                   rel="noreferrer"
-                  className="hover:text-white"
+                  className="hover:underline"
                 >
-                  GitHub repository
+                  GitHub Repo
                 </a>
               </li>
               <li>
-                <button type="button" onClick={() => openModal('help')} className="hover:text-white cursor-pointer">
-                  Keyboard shortcuts
-                </button>
+                <a
+                  href="https://github.com/amrit978/Draftloom/blob/main/LICENSE"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="hover:underline"
+                >
+                  MIT License
+                </a>
               </li>
               <li>
-                <button type="button" onClick={() => openModal('settings')} className="hover:text-white cursor-pointer">
-                  Settings &amp; themes
-                </button>
+                <a
+                  href="https://github.com/amrit978/Draftloom/blob/main/README.md"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="hover:underline"
+                >
+                  README
+                </a>
+              </li>
+              <li>
+                <a
+                  href="https://github.com/amrit978/Draftloom/issues"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="hover:underline"
+                >
+                  Report Issue
+                </a>
               </li>
             </ul>
           </div>
+        </div>
+
+        {/* Iconic giant edge-to-edge bottom wordmark */}
+        <div className="dl-home-giant-wordmark px-2 pb-4" aria-hidden="true">
+          Draftloom
         </div>
       </footer>
     </div>
