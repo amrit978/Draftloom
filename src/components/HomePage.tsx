@@ -176,7 +176,7 @@ export function HomePage() {
         {mobileMenuOpen && (
           <nav
             className="lg:hidden absolute top-20 left-4 right-4 rounded-3xl p-5 flex flex-col gap-2 text-base font-semibold text-white border border-white/15 shadow-2xl"
-            style={{ background: '#141964' }}
+            style={{ background: '#0c2f29' }}
             aria-label="Mobile navigation"
           >
             <a href="#canvas" onClick={() => setMobileMenuOpen(false)} className="py-2.5 px-2">
@@ -243,6 +243,7 @@ export function HomePage() {
                 fetchPriority="high"
                 className="w-full h-auto object-cover lg:scale-[1.08]"
                 style={{
+                  filter: 'hue-rotate(-68deg) saturate(0.86)',
                   mixBlendMode: 'lighten',
                   maskImage:
                     'radial-gradient(ellipse 78% 76% at 56% 50%, black 48%, transparent 94%)',
@@ -267,7 +268,7 @@ export function HomePage() {
             <button
               type="button"
               onClick={() => goToDashboard('all')}
-              className="dl-home-btn-blurple w-full sm:w-auto cursor-pointer"
+              className="dl-home-btn-accent w-full sm:w-auto cursor-pointer"
             >
               <FolderOpen size={19} aria-hidden="true" />
               Open Draftloom in your browser
@@ -279,10 +280,10 @@ export function HomePage() {
         <section id="canvas" className="px-5 sm:px-8 py-10 sm:py-16">
           <div className="max-w-[1220px] mx-auto dl-home-card-outer">
             <div className="grid lg:grid-cols-12 gap-8 lg:gap-12 items-center">
-              <div className="lg:col-span-7 dl-home-card-media dl-media-magenta">
+              <div className="lg:col-span-7 dl-home-card-media dl-media-amber">
                 <div className="relative w-full max-w-[460px] flex flex-col items-center gap-5">
                   {/* Mock floating shape-picker card */}
-                  <div className="w-full rounded-[28px] bg-[#1e1f22]/95 border border-white/15 p-5 shadow-2xl">
+                  <div className="w-full rounded-[28px] bg-[#161c1a]/95 border border-white/15 p-5 shadow-2xl">
                     <div className="flex items-center justify-between text-xs font-semibold text-white/75 mb-4">
                       <span>Shapes &amp; Icons</span>
                       <span className="px-2.5 py-0.5 rounded-full bg-[#47c7b1]/20 text-[#86efdb]">
@@ -296,7 +297,7 @@ export function HomePage() {
                             key={name}
                             className={`rounded-xl py-3 text-center text-xs font-semibold border ${
                               idx === 5
-                                ? 'bg-[#5865f2] border-[#8ea1ff] text-white'
+                                ? 'bg-[#0e6b5c] border-[#47c7b1] text-white'
                                 : 'bg-white/5 border-white/12 text-white/85'
                             }`}
                           >
@@ -309,7 +310,7 @@ export function HomePage() {
                   <button
                     type="button"
                     onClick={() => openModal('icons')}
-                    className="inline-flex items-center gap-2 px-6 py-3 rounded-2xl bg-[#5865f2] hover:bg-[#4752c4] text-white text-sm font-semibold shadow-xl transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-2 px-6 py-3 rounded-2xl bg-[#0e6b5c] hover:bg-[#138270] border border-[#47c7b1]/40 text-white text-sm font-semibold shadow-xl transition-colors cursor-pointer"
                   >
                     <Upload size={16} aria-hidden="true" />
                     Browse Icon Palette
@@ -416,14 +417,14 @@ export function HomePage() {
         <section id="dsl" className="px-5 sm:px-8 py-10 sm:py-16">
           <div className="max-w-[1220px] mx-auto dl-home-card-outer">
             <div className="grid lg:grid-cols-12 gap-8 lg:gap-12 items-center">
-              <div className="lg:col-span-7 dl-home-card-media dl-media-indigo">
+              <div className="lg:col-span-7 dl-home-card-media dl-media-slate">
                 <div className="w-full max-w-[460px] flex flex-col sm:flex-row items-stretch gap-4">
-                  <div className="flex-1 rounded-2xl bg-[#111218] border border-white/12 p-4 font-mono text-xs leading-relaxed text-left shadow-2xl">
+                  <div className="flex-1 rounded-2xl bg-[#101819] border border-white/12 p-4 font-mono text-xs leading-relaxed text-left shadow-2xl">
                     <div className="text-white/55 mb-2 flex items-center gap-1.5">
                       <FileCode2 size={14} aria-hidden="true" />
                       <span>architecture.dsl</span>
                     </div>
-                    <div className="text-[#8ea1ff]">diagram architecture</div>
+                    <div className="text-[#7fd9e8]">diagram architecture</div>
                     <div className="text-white/90 mt-2">api &quot;Gateway&quot;</div>
                     <div className="text-white/90">queue &quot;Events&quot;</div>
                     <div className="text-white/90">db &quot;Orders&quot;</div>
@@ -431,10 +432,10 @@ export function HomePage() {
                     <div className="text-[#47c7b1]">queue -&gt; db</div>
                   </div>
                   <div className="flex flex-col justify-center gap-2.5">
-                    <span className="px-4 py-2.5 rounded-2xl bg-[#5865f2] text-white text-sm font-semibold shadow-lg">
+                    <span className="px-4 py-2.5 rounded-2xl bg-[#0e6b5c] border border-[#47c7b1]/35 text-white text-sm font-semibold shadow-lg">
                       Two-way sync
                     </span>
-                    <span className="px-4 py-2.5 rounded-2xl bg-[#1e1f22] text-white/90 text-xs font-medium border border-white/10 shadow-lg">
+                    <span className="px-4 py-2.5 rounded-2xl bg-[#161e1d] text-white/90 text-xs font-medium border border-white/10 shadow-lg">
                       Invalid code keeps last valid canvas
                     </span>
                   </div>
@@ -498,12 +499,12 @@ export function HomePage() {
                 </p>
               </div>
 
-              <div className="lg:col-span-7 order-1 lg:order-2 dl-home-card-media dl-media-plum">
-                <div className="w-full max-w-[380px] rounded-[28px] bg-[#141418] border border-white/15 p-5 shadow-2xl space-y-3 text-left">
+              <div className="lg:col-span-7 order-1 lg:order-2 dl-home-card-media dl-media-copper">
+                <div className="w-full max-w-[380px] rounded-[28px] bg-[#1a1614] border border-white/15 p-5 shadow-2xl space-y-3 text-left">
                   <div className="text-xs font-semibold text-white/60">Design Spec</div>
                   <div className="text-lg font-bold text-white">Retry &amp; Dead-Letter Policy</div>
                   <p className="text-sm text-white/80 leading-relaxed">
-                    Linked from <span className="text-[#a5b4fc] font-medium">[[Orders-Service]]</span>{' '}
+                    Linked from <span className="text-[#7be0cf] font-medium">[[Orders-Service]]</span>{' '}
                     and backed by a live embedded diagram.
                   </p>
                   <div className="rounded-xl bg-white/8 border border-white/10 p-3 flex items-start gap-2.5">
@@ -569,11 +570,11 @@ export function HomePage() {
                 </p>
               </div>
 
-              <div className="lg:col-span-7 order-1 lg:order-2 dl-home-card-media dl-media-indigo">
+              <div className="lg:col-span-7 order-1 lg:order-2 dl-home-card-media dl-media-slate">
                 <div className="w-full max-w-[440px] flex flex-col gap-3.5 items-start sm:pl-6">
                   {[
                     { icon: Monitor, label: 'Windows / macOS / Linux Desktop (Tauri v2)' },
-                    { icon: Terminal, label: 'Browser Preview (Zero Install)' },
+                    { icon: Terminal, label: 'Browser Cache (No Login Needed)' },
                     { icon: Download, label: 'Export SVG, PNG, PDF & Markdown' },
                     { icon: Upload, label: 'Import Mermaid, SQL DDL & draw.io' },
                     { icon: Keyboard, label: 'Full Keyboard Control & WCAG 2.2 AA' },
@@ -582,7 +583,7 @@ export function HomePage() {
                       key={label}
                       className="flex items-center gap-3.5 rounded-full bg-white/12 border border-white/15 pr-5 pl-2 py-2 text-sm font-semibold text-white backdrop-blur-sm"
                     >
-                      <span className="w-9 h-9 rounded-full bg-white text-[#1a2081] flex items-center justify-center shrink-0">
+                      <span className="w-9 h-9 rounded-full bg-[#faf9f6] text-[#0a4a3f] flex items-center justify-center shrink-0">
                         <Icon size={17} aria-hidden="true" />
                       </span>
                       <span>{label}</span>
@@ -624,6 +625,7 @@ export function HomePage() {
               loading="lazy"
               className="w-full max-h-[340px] object-cover object-bottom block"
               style={{
+                filter: 'hue-rotate(-68deg) saturate(0.86)',
                 maskImage: 'linear-gradient(to bottom, transparent 0%, black 38%, black 100%)',
                 WebkitMaskImage:
                   'linear-gradient(to bottom, transparent 0%, black 38%, black 100%)',
@@ -836,8 +838,8 @@ export function HomePage() {
           </div>
         </div>
 
-        {/* Iconic giant edge-to-edge bottom wordmark */}
-        <div className="dl-home-giant-wordmark px-2 pb-4" aria-hidden="true">
+        {/* Iconic tall bottom wordmark fading smoothly from the top */}
+        <div className="dl-home-giant-wordmark px-2 pb-2 overflow-hidden" aria-hidden="true">
           Draftloom
         </div>
       </footer>

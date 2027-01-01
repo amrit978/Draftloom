@@ -32,6 +32,9 @@ export function App() {
     useAppStore();
 
   useEffect(() => {
+    if (typeof window !== 'undefined' && !window.location.hash) {
+      window.history.replaceState(null, '', '#/');
+    }
     void init().then(async () => {
       const route = readRouteFromHash();
       if (route?.view === 'project' && route.docId) {
@@ -51,10 +54,10 @@ export function App() {
       if (!route) return; // Ignore in-page section anchors (#canvas, #arrows, etc.)
       if (route.view === 'home') {
         useAppStore.setState({ showHome: true });
-        useEditorStore.getState().closeDocument();
+        useEditorStore.getState().closeDocument(false);
       } else if (route.view === 'projects') {
         useAppStore.setState({ showHome: false });
-        useEditorStore.getState().closeDocument();
+        useEditorStore.getState().closeDocument(false);
       } else if (route.view === 'project' && route.docId) {
         const exists = useAppStore.getState().documents.some((d) => d.id === route.docId);
         if (exists) {

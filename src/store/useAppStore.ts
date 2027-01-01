@@ -62,7 +62,7 @@ interface AppState {
   toggleLayers: () => void;
   openModal: (modal: ModalId) => void;
   closeModal: () => void;
-  setActiveDocumentId: (id: string | null) => void;
+  setActiveDocumentId: (id: string | null, syncHash?: boolean) => void;
   setShowHome: (show: boolean) => void;
   updateShortcut: (actionId: string, binding: string) => void;
   resetShortcuts: () => void;
@@ -218,10 +218,10 @@ export const useAppStore = create<AppState>((set, get) => ({
   toggleLayers: () => set((s) => ({ showLayers: !s.showLayers })),
   openModal: (activeModal) => set({ activeModal }),
   closeModal: () => set({ activeModal: null }),
-  setActiveDocumentId: (activeDocumentId) =>
+  setActiveDocumentId: (activeDocumentId, syncHash = true) =>
     set((s) => {
       const nextShowHome = activeDocumentId ? false : s.showHome;
-      syncUrlHash(nextShowHome, activeDocumentId);
+      if (syncHash) syncUrlHash(nextShowHome, activeDocumentId);
       return { activeDocumentId, showHome: nextShowHome };
     }),
   setShowHome: (showHome) => {

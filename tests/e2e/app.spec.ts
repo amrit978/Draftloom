@@ -75,6 +75,18 @@ test.describe('Draftloom UI and accessibility', () => {
       page.getByRole('heading', { name: /Docs & diagrams that live in your folders/i })
     ).toBeVisible();
 
+    // Click Create a project from Home -> opens Editor -> Browser Back returns to Dashboard -> Back returns to Home (never exits!)
+    await page.getByRole('button', { name: 'Create a project' }).first().click();
+    await expect(page.getByRole('tab', { name: 'Both' })).toBeVisible();
+    await expect(page).toHaveURL(/#\/project\//);
+    await page.goBack();
+    await expect(page.getByRole('heading', { name: 'All projects' })).toBeVisible();
+    await expect(page).toHaveURL(/#\/projects$/);
+    await page.goBack();
+    await expect(
+      page.getByRole('heading', { name: /Docs & diagrams that live in your folders/i })
+    ).toBeVisible();
+
     // Clean reload for clean empty dashboard check
     await page.evaluate(() => localStorage.clear());
     await page.goto('/');

@@ -75,7 +75,7 @@ interface EditorState {
   clipboard: Array<{ id: string; label: string; shape: ShapeKind; icon?: string }> | null;
 
   openDocument: (id: string) => Promise<void>;
-  closeDocument: () => void;
+  closeDocument: (syncHash?: boolean) => void;
   setActiveDiagramId: (id: string) => void;
   setDocMd: (md: string) => void;
   setTitle: (title: string) => void;
@@ -263,7 +263,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
       useAppStore.getState().announce(`Opened ${loaded.meta.title}.`);
     },
 
-    closeDocument: () => {
+    closeDocument: (syncHash = true) => {
       if (autosaveTimer) clearTimeout(autosaveTimer);
       set({
         doc: null,
@@ -277,7 +277,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
         selectedNodeIds: [],
         selectedEdgeIds: [],
       });
-      useAppStore.getState().setActiveDocumentId(null);
+      useAppStore.getState().setActiveDocumentId(null, syncHash);
     },
 
     setActiveDiagramId: (id) => {
