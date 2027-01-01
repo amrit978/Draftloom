@@ -286,43 +286,6 @@ export function HomePage() {
 
   return (
     <div className="dl-home" id="top">
-      {/* Shared SVG chalk-sketch roughness filter for Home Page boxes & accents */}
-      <svg width="0" height="0" style={{ position: 'absolute', pointerEvents: 'none' }} aria-hidden="true">
-        <defs>
-          <filter id="dl-home-chalk" x="-10%" y="-10%" width="120%" height="120%">
-            <feTurbulence
-              type="fractalNoise"
-              baseFrequency="0.045 0.06"
-              numOctaves="3"
-              seed="9"
-              result="noise"
-            />
-            <feDisplacementMap
-              in="SourceGraphic"
-              in2="noise"
-              scale="2.8"
-              xChannelSelector="R"
-              yChannelSelector="G"
-              result="rough"
-            />
-            <feTurbulence
-              type="fractalNoise"
-              baseFrequency="0.85"
-              numOctaves="2"
-              seed="5"
-              result="grain"
-            />
-            <feColorMatrix
-              in="grain"
-              type="matrix"
-              values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 0.2 0.84"
-              result="grainAlpha"
-            />
-            <feComposite in="rough" in2="grainAlpha" operator="in" />
-          </filter>
-        </defs>
-      </svg>
-
       {/* Top navigation bar */}
       <header className="fixed top-0 left-0 right-0 z-40 h-20 flex items-center">
         <div className="w-full max-w-[1360px] mx-auto px-5 sm:px-8 flex items-center justify-between gap-4">
