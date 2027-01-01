@@ -194,25 +194,34 @@ export function ShapeNode({ id, data, selected, width, height }: NodeProps<Draft
 
       {/* ER Entity Box */}
       {data.isEntity ? (
-        <div
-          className="w-full h-full rounded-md overflow-hidden border flex flex-col"
-          style={{
-            background: fill,
-            borderColor: stroke,
-            borderWidth: strokeWidth,
-          }}
-        >
+        <div className="relative w-full h-full flex flex-col rounded-md">
+          <svg
+            width={w}
+            height={h}
+            viewBox={`0 0 ${w} ${h}`}
+            className="absolute inset-0 pointer-events-none"
+            style={{ overflow: 'visible', filter: 'url(#dl-chalk-stroke)' }}
+            aria-hidden="true"
+          >
+            <rect
+              x={1.5}
+              y={1.5}
+              width={Math.max(1, w - 3)}
+              height={Math.max(1, h - 3)}
+              rx={6}
+              fill={fill}
+              stroke={stroke}
+              strokeWidth={Math.max(1.8, strokeWidth)}
+            />
+            <line x1={1.5} y1={28} x2={Math.max(2, w - 1.5)} y2={28} stroke={stroke} strokeWidth={1.6} />
+          </svg>
           <div
-            className="px-2.5 py-1.5 font-semibold text-xs border-b truncate"
-            style={{
-              background: 'var(--accent-soft)',
-              color: 'var(--ink)',
-              borderColor: stroke,
-            }}
+            className="relative z-10 px-2.5 py-1.5 font-semibold text-xs truncate"
+            style={{ color: 'var(--ink)' }}
           >
             {editing ? labelEl : data.label}
           </div>
-          <div className="p-1.5 space-y-1 flex-1 overflow-hidden">
+          <div className="relative z-10 p-1.5 space-y-1 flex-1 overflow-hidden">
             {(data.fields ?? []).map((f) => (
               <div
                 key={f.name}
@@ -232,88 +241,154 @@ export function ShapeNode({ id, data, selected, width, height }: NodeProps<Draft
           </div>
         </div>
       ) : data.icon || data.shape === 'icon' ? (
-        <div
-          className="w-full h-full rounded-lg border flex flex-col items-center justify-center p-1.5 gap-1"
-          style={{
-            background: fill,
-            borderColor: stroke,
-            borderWidth: strokeWidth,
-            borderStyle: data.style?.lineStyle ?? 'solid',
-          }}
-        >
+        <div className="relative w-full h-full flex flex-col items-center justify-center p-1.5 gap-1">
+          <svg
+            width={w}
+            height={h}
+            viewBox={`0 0 ${w} ${h}`}
+            className="absolute inset-0 pointer-events-none"
+            style={{ overflow: 'visible', filter: 'url(#dl-chalk-stroke)' }}
+            aria-hidden="true"
+          >
+            <rect
+              x={1.5}
+              y={1.5}
+              width={Math.max(1, w - 3)}
+              height={Math.max(1, h - 3)}
+              rx={8}
+              fill={fill}
+              stroke={stroke}
+              strokeWidth={Math.max(1.8, strokeWidth)}
+              strokeDasharray={dash}
+            />
+          </svg>
           {iconDef ? (
             <svg
               width={Math.min(w, h) * 0.5}
               height={Math.min(w, h) * 0.5}
               viewBox="0 0 32 32"
+              className="relative z-10"
               style={{ color: data.style?.stroke ?? iconDef.accent }}
               aria-hidden="true"
               dangerouslySetInnerHTML={{ __html: iconDef.svgBody }}
             />
           ) : (
             <div
-              className="w-8 h-8 rounded border"
+              className="relative z-10 w-8 h-8 rounded border"
               style={{ borderColor: 'var(--accent)', background: 'var(--accent-soft)' }}
             />
           )}
-          <div className="text-[11px] font-medium text-center leading-tight line-clamp-2 w-full">
+          <div className="relative z-10 text-[11px] font-medium text-center leading-tight line-clamp-2 w-full">
             {editing ? labelEl : <span style={{ color: textColor }}>{data.label}</span>}
           </div>
         </div>
       ) : data.shape === 'image' && data.imageUrl ? (
-        <div
-          className="w-full h-full rounded border overflow-hidden flex flex-col"
-          style={{ borderColor: stroke, borderWidth: strokeWidth, background: fill }}
-        >
+        <div className="relative w-full h-full flex flex-col items-center justify-center">
+          <svg
+            width={w}
+            height={h}
+            viewBox={`0 0 ${w} ${h}`}
+            className="absolute inset-0 pointer-events-none"
+            style={{ overflow: 'visible', filter: 'url(#dl-chalk-stroke)' }}
+            aria-hidden="true"
+          >
+            <rect
+              x={1.5}
+              y={1.5}
+              width={Math.max(1, w - 3)}
+              height={Math.max(1, h - 3)}
+              rx={4}
+              fill={fill}
+              stroke={stroke}
+              strokeWidth={Math.max(1.8, strokeWidth)}
+            />
+          </svg>
           <img
             src={data.imageUrl}
             alt={data.label}
-            className="w-full h-full object-contain"
+            className="relative z-10 w-full h-full object-contain p-1"
           />
         </div>
       ) : data.shape === 'frame' ? (
-        <div
-          className="w-full h-full rounded-lg border"
-          style={{
-            borderColor: stroke,
-            borderWidth: strokeWidth,
-            borderStyle: 'dashed',
-            background: 'var(--bg-chrome)',
-            opacity: 0.65,
-          }}
-        >
+        <div className="relative w-full h-full">
+          <svg
+            width={w}
+            height={h}
+            viewBox={`0 0 ${w} ${h}`}
+            className="absolute inset-0 pointer-events-none"
+            style={{ overflow: 'visible', filter: 'url(#dl-chalk-stroke)' }}
+            aria-hidden="true"
+          >
+            <rect
+              x={1.5}
+              y={1.5}
+              width={Math.max(1, w - 3)}
+              height={Math.max(1, h - 3)}
+              rx={8}
+              fill="var(--bg-chrome)"
+              fillOpacity={0.55}
+              stroke={stroke}
+              strokeWidth={Math.max(1.8, strokeWidth)}
+              strokeDasharray="6 5"
+            />
+          </svg>
           <div
-            className="px-2.5 py-1 text-[11px] font-semibold"
+            className="relative z-10 px-2.5 py-1 text-[11px] font-semibold"
             style={{ color: 'var(--ink-muted)' }}
           >
             {editing ? labelEl : data.label}
           </div>
         </div>
       ) : data.shape === 'sticky' ? (
-        <div
-          className="w-full h-full rounded-sm border flex items-center justify-center p-2"
-          style={{
-            background: fill,
-            borderColor: stroke,
-            borderWidth: strokeWidth,
-          }}
-        >
-          {labelEl}
+        <div className="relative w-full h-full flex items-center justify-center p-2">
+          <svg
+            width={w}
+            height={h}
+            viewBox={`0 0 ${w} ${h}`}
+            className="absolute inset-0 pointer-events-none"
+            style={{ overflow: 'visible', filter: 'url(#dl-chalk-stroke)' }}
+            aria-hidden="true"
+          >
+            <rect
+              x={1.5}
+              y={1.5}
+              width={Math.max(1, w - 3)}
+              height={Math.max(1, h - 3)}
+              rx={3}
+              fill={fill}
+              stroke={stroke}
+              strokeWidth={Math.max(1.8, strokeWidth)}
+            />
+          </svg>
+          <div className="relative z-10 w-full flex justify-center">{labelEl}</div>
         </div>
       ) : data.shape === 'text' ? (
         <div className="w-full h-full flex items-center justify-center">{labelEl}</div>
       ) : data.shape === 'rounded' || data.shape === 'rectangle' ? (
-        <div
-          className="w-full h-full border flex items-center justify-center"
-          style={{
-            borderRadius: data.shape === 'rounded' ? 12 : 4,
-            background: fill,
-            borderColor: stroke,
-            borderWidth: strokeWidth,
-            borderStyle: data.style?.lineStyle ?? 'solid',
-          }}
-        >
-          {labelEl}
+        <div className="relative w-full h-full flex items-center justify-center">
+          <svg
+            width={w}
+            height={h}
+            viewBox={`0 0 ${w} ${h}`}
+            className="absolute inset-0 pointer-events-none"
+            style={{ overflow: 'visible', filter: 'url(#dl-chalk-stroke)' }}
+            aria-hidden="true"
+          >
+            <rect
+              x={2}
+              y={2}
+              width={Math.max(1, w - 4)}
+              height={Math.max(1, h - 4)}
+              rx={data.shape === 'rounded' ? 12 : 3}
+              fill={fill}
+              stroke={stroke}
+              strokeWidth={Math.max(1.8, strokeWidth)}
+              strokeDasharray={dash}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+          <div className="relative z-10 w-full flex justify-center">{labelEl}</div>
         </div>
       ) : (
         <div className="relative w-full h-full flex items-center justify-center">
@@ -322,6 +397,7 @@ export function ShapeNode({ id, data, selected, width, height }: NodeProps<Draft
             height={h}
             viewBox={`0 0 ${w} ${h}`}
             className="absolute inset-0 pointer-events-none"
+            style={{ overflow: 'visible', filter: 'url(#dl-chalk-stroke)' }}
             aria-hidden="true"
           >
             {data.shape === 'ellipse' && (

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Clock,
   Copy,
@@ -77,6 +77,25 @@ export function Dashboard() {
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState('');
   const [dragDocId, setDragDocId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!openMenuId) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpenMenuId(null);
+    };
+    const onDown = (e: PointerEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (!target?.closest('[role="menu"]') && !target?.closest('[aria-expanded="true"]')) {
+        setOpenMenuId(null);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    window.addEventListener('pointerdown', onDown);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('pointerdown', onDown);
+    };
+  }, [openMenuId]);
 
   const visibleDocs = useMemo(() => {
     let list = documents.filter((doc) => {
@@ -632,18 +651,20 @@ export function Dashboard() {
           )}
 
           {!loading && !error && visibleDocs.length > 0 && viewMode === 'grid' && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 pb-28">
               {visibleDocs.map((doc) => (
                 <article
                   key={doc.id}
                   draggable={!doc.isTemplate && !doc.trashed}
                   onDragStart={() => setDragDocId(doc.id)}
                   onDragEnd={() => setDragDocId(null)}
-                  className="dl-card dl-card-interactive flex flex-col overflow-hidden relative"
+                  className={`dl-card dl-card-interactive flex flex-col relative ${
+                    openMenuId === doc.id ? 'z-30' : ''
+                  }`}
                 >
                   <button
                     type="button"
-                    className="w-full h-36 border-b overflow-hidden flex items-center justify-center text-left p-2"
+                    className="w-full h-36 border-b rounded-t-[inherit] overflow-hidden flex items-center justify-center text-left p-2.5"
                     style={{ background: 'var(--bg-canvas)', borderColor: 'var(--border)' }}
                     onClick={() =>
                       doc.isTemplate ? void handleUseTemplate(doc) : void openDocument(doc.id)
@@ -652,7 +673,7 @@ export function Dashboard() {
                   >
                     {doc.thumbnailSvg ? (
                       <div
-                        className="w-full h-full flex items-center justify-center [&>svg]:max-w-full [&>svg]:max-h-full"
+                        className="w-full h-full rounded bg-[#faf9f6] p-1 flex items-center justify-center [&>svg]:max-w-full [&>svg]:max-h-full"
                         dangerouslySetInnerHTML={{ __html: sanitizeSvg(doc.thumbnailSvg) }}
                       />
                     ) : (
@@ -701,7 +722,7 @@ export function Dashboard() {
                         </button>
                       )}
 
-                      <div className="flex items-center gap-0.5 shrink-0">
+                      <div className="flex items-center gap-0.5 shrink-0 relative">
                         {!doc.trashed && (
                           <button
                             type="button"
@@ -727,6 +748,106 @@ export function Dashboard() {
                         >
                           <MoreHorizontal size={15} aria-hidden="true" />
                         </button>
+
+                        {openMenuId === doc.id && (
+                          <div
+                            className="absolute right-0 top-full mt-1 z-50 w-52 dl-card p-1.5 space-y-1"
+                            style={{ boxShadow: 'var(--shadow-float)' }}
+                            role="menu"
+                          >
+                            {doc.trashed ? (
+                              <>
+                                <button
+                                  type="button"
+                                  role="menuitem"
+                                  className="w-full dl-btn dl-btn-ghost justify-start text-xs"
+                                  onClick={() => {
+                                    void restoreDocument(doc.id);
+                                    setOpenMenuId(null);
+                                  }}
+                                >
+                                  <RotateCcw size={13} aria-hidden="true" /> Restore
+                                </button>
+                                <button
+                                  type="button"
+                                  role="menuitem"
+                                  className="w-full dl-btn dl-btn-ghost justify-start text-xs"
+                                  style={{ color: 'var(--danger)' }}
+                                  onClick={() => {
+                                    void trashDocument(doc.id, true);
+                                    setOpenMenuId(null);
+                                  }}
+                                >
+                                  <Trash2 size={13} aria-hidden="true" /> Delete permanently
+                                </button>
+                              </>
+                            ) : (
+                              <>
+                                <button
+                                  type="button"
+                                  role="menuitem"
+                                  className="w-full dl-btn dl-btn-ghost justify-start text-xs"
+                                  onClick={() => {
+                                    setRenamingId(doc.id);
+                                    setRenameValue(doc.title);
+                                    setOpenMenuId(null);
+                                  }}
+                                >
+                                  Rename
+                                </button>
+                                <button
+                                  type="button"
+                                  role="menuitem"
+                                  className="w-full dl-btn dl-btn-ghost justify-start text-xs"
+                                  onClick={() => {
+                                    void duplicateDocument(doc.id);
+                                    setOpenMenuId(null);
+                                  }}
+                                >
+                                  <Copy size={13} aria-hidden="true" /> Duplicate
+                                </button>
+                                <div className="px-2 pt-1">
+                                  <label
+                                    className="block pb-1 text-[11px]"
+                                    style={{ color: 'var(--ink-muted)' }}
+                                    htmlFor={`move-${doc.id}`}
+                                  >
+                                    Move to folder
+                                  </label>
+                                  <select
+                                    id={`move-${doc.id}`}
+                                    className="dl-select w-full text-xs h-7"
+                                    value={doc.folderId ?? ''}
+                                    onChange={(e) => {
+                                      void moveDocumentToFolder(doc.id, e.target.value || null);
+                                      setOpenMenuId(null);
+                                      announce('Document moved.');
+                                    }}
+                                  >
+                                    <option value="">Workspace root</option>
+                                    {folders.map((f) => (
+                                      <option key={f.id} value={f.id}>
+                                        {f.name}
+                                      </option>
+                                    ))}
+                                  </select>
+                                </div>
+                                <button
+                                  type="button"
+                                  role="menuitem"
+                                  className="w-full dl-btn dl-btn-ghost justify-start text-xs"
+                                  style={{ color: 'var(--danger)' }}
+                                  onClick={() => {
+                                    void trashDocument(doc.id, false);
+                                    setOpenMenuId(null);
+                                  }}
+                                >
+                                  <Trash2 size={13} aria-hidden="true" /> Move to trash
+                                </button>
+                              </>
+                            )}
+                          </div>
+                        )}
                       </div>
                     </div>
 
@@ -746,104 +867,6 @@ export function Dashboard() {
                       </span>
                       <span className="font-mono">{doc.updatedAt.slice(0, 10)}</span>
                     </div>
-
-                    {openMenuId === doc.id && (
-                      <div
-                        className="absolute right-2 top-44 z-20 w-48 dl-card p-1 space-y-0.5"
-                        style={{ boxShadow: 'var(--shadow-float)' }}
-                        role="menu"
-                      >
-                        {doc.trashed ? (
-                          <>
-                            <button
-                              type="button"
-                              role="menuitem"
-                              className="w-full dl-btn dl-btn-ghost justify-start text-xs"
-                              onClick={() => {
-                                void restoreDocument(doc.id);
-                                setOpenMenuId(null);
-                              }}
-                            >
-                              <RotateCcw size={13} aria-hidden="true" /> Restore
-                            </button>
-                            <button
-                              type="button"
-                              role="menuitem"
-                              className="w-full dl-btn dl-btn-ghost justify-start text-xs"
-                              style={{ color: 'var(--danger)' }}
-                              onClick={() => {
-                                void trashDocument(doc.id, true);
-                                setOpenMenuId(null);
-                              }}
-                            >
-                              <Trash2 size={13} aria-hidden="true" /> Delete permanently
-                            </button>
-                          </>
-                        ) : (
-                          <>
-                            <button
-                              type="button"
-                              role="menuitem"
-                              className="w-full dl-btn dl-btn-ghost justify-start text-xs"
-                              onClick={() => {
-                                setRenamingId(doc.id);
-                                setRenameValue(doc.title);
-                                setOpenMenuId(null);
-                              }}
-                            >
-                              Rename
-                            </button>
-                            <button
-                              type="button"
-                              role="menuitem"
-                              className="w-full dl-btn dl-btn-ghost justify-start text-xs"
-                              onClick={() => {
-                                void duplicateDocument(doc.id);
-                                setOpenMenuId(null);
-                              }}
-                            >
-                              <Copy size={13} aria-hidden="true" /> Duplicate
-                            </button>
-                            <label
-                              className="block px-2 pt-1 text-[11px]"
-                              style={{ color: 'var(--ink-muted)' }}
-                              htmlFor={`move-${doc.id}`}
-                            >
-                              Move to folder
-                            </label>
-                            <select
-                              id={`move-${doc.id}`}
-                              className="dl-input w-full text-xs py-1"
-                              value={doc.folderId ?? ''}
-                              onChange={(e) => {
-                                void moveDocumentToFolder(doc.id, e.target.value || null);
-                                setOpenMenuId(null);
-                                announce('Document moved.');
-                              }}
-                            >
-                              <option value="">Workspace root</option>
-                              {folders.map((f) => (
-                                <option key={f.id} value={f.id}>
-                                  {f.name}
-                                </option>
-                              ))}
-                            </select>
-                            <button
-                              type="button"
-                              role="menuitem"
-                              className="w-full dl-btn dl-btn-ghost justify-start text-xs"
-                              style={{ color: 'var(--danger)' }}
-                              onClick={() => {
-                                void trashDocument(doc.id, false);
-                                setOpenMenuId(null);
-                              }}
-                            >
-                              <Trash2 size={13} aria-hidden="true" /> Move to trash
-                            </button>
-                          </>
-                        )}
-                      </div>
-                    )}
                   </div>
                 </article>
               ))}

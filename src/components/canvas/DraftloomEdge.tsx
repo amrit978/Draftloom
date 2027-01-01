@@ -93,8 +93,11 @@ export function DraftloomEdge({
         interactionWidth={18}
         style={{
           ...style,
+          filter: 'url(#dl-chalk-stroke)',
+          strokeLinecap: 'round',
+          strokeLinejoin: 'round',
           stroke: selected ? 'var(--accent)' : style?.stroke ?? 'var(--border-strong)',
-          strokeWidth: selected ? 2.4 : style?.strokeWidth ?? 1.8,
+          strokeWidth: selected ? 2.6 : Math.max(2, Number(style?.strokeWidth ?? 2)),
         }}
       />
       {labelText && (

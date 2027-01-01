@@ -1198,6 +1198,43 @@ function CanvasInner() {
             onMoveEnd={(_e, vp) => setZoomPct(Math.round(vp.zoom * 100))}
             proOptions={{ hideAttribution: true }}
           >
+            {/* Shared SVG chalk-roughness filter for all shapes, edges, free lines & strokes */}
+            <svg width="0" height="0" style={{ position: 'absolute', pointerEvents: 'none' }} aria-hidden="true">
+              <defs>
+                <filter id="dl-chalk-stroke" x="-15%" y="-15%" width="130%" height="130%">
+                  <feTurbulence
+                    type="fractalNoise"
+                    baseFrequency="0.065 0.085"
+                    numOctaves="3"
+                    seed="11"
+                    result="chalkNoise"
+                  />
+                  <feDisplacementMap
+                    in="SourceGraphic"
+                    in2="chalkNoise"
+                    scale="3"
+                    xChannelSelector="R"
+                    yChannelSelector="G"
+                    result="rough"
+                  />
+                  <feTurbulence
+                    type="fractalNoise"
+                    baseFrequency="0.9"
+                    numOctaves="2"
+                    seed="4"
+                    result="grain"
+                  />
+                  <feColorMatrix
+                    in="grain"
+                    type="matrix"
+                    values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 0.24 0.82"
+                    result="grainAlpha"
+                  />
+                  <feComposite in="rough" in2="grainAlpha" operator="in" />
+                </filter>
+              </defs>
+            </svg>
+
             <Background gap={16} size={1} color="var(--border)" />
             <MiniMap
               zoomable
@@ -1229,7 +1266,15 @@ function CanvasInner() {
                       { size: s.size, thinning: 0.45, smoothing: 0.5 }
                     )
                   );
-                  return <path key={s.id} d={path} fill={s.color} opacity={0.92} />;
+                  return (
+                    <path
+                      key={s.id}
+                      d={path}
+                      fill={s.color}
+                      opacity={0.92}
+                      style={{ filter: 'url(#dl-chalk-stroke)' }}
+                    />
+                  );
                 })}
 
                 {/* Standalone free arrows & lines (auto-bending elbow/arc/straight + draggable endpoints & bend handle!) */}
@@ -1317,10 +1362,12 @@ function CanvasInner() {
                         d={d}
                         fill="none"
                         stroke={strokeCol}
-                        strokeWidth={isSel ? 2.4 : (line.strokeWidth ?? 1.8)}
+                        strokeWidth={isSel ? 2.6 : Math.max(2, line.strokeWidth ?? 2)}
                         strokeDasharray={dash}
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
                         markerEnd={line.kind === 'arrow' ? `url(#${markerId})` : undefined}
-                        style={{ pointerEvents: 'none' }}
+                        style={{ pointerEvents: 'none', filter: 'url(#dl-chalk-stroke)' }}
                       />
                       {isSel && (
                         <>
@@ -1478,6 +1525,7 @@ function CanvasInner() {
                     )}
                     fill={drawColor}
                     opacity={0.78}
+                    style={{ filter: 'url(#dl-chalk-stroke)' }}
                   />
                 )}
 
@@ -1555,9 +1603,12 @@ function CanvasInner() {
                         d={previewD}
                         fill="none"
                         stroke="var(--accent)"
-                        strokeWidth={2.2 / Math.max(0.25, zoomPct / 100)}
+                        strokeWidth={2.4 / Math.max(0.25, zoomPct / 100)}
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
                         strokeDasharray={activeTool === 'line' ? '6 4' : undefined}
                         markerEnd={activeTool === 'line' ? undefined : 'url(#dl-live-arrow)'}
+                        style={{ filter: 'url(#dl-chalk-stroke)' }}
                       />
                       <circle
                         cx={sx}

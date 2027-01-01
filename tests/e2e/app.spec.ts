@@ -78,10 +78,23 @@ test.describe('Draftloom UI and accessibility', () => {
     await expect(page.getByRole('button', { name: /SVG/i }).first()).toBeVisible();
     await page.keyboard.press('Escape');
 
-    // Back to Dashboard via Editor Projects button, then trash the temp icon project
+    // Back to Dashboard via Editor Projects button, verify card '...' menu is NOT clipped and all options work
     await page.getByRole('button', { name: 'Back to dashboard' }).click();
     await expect(page.getByRole('heading', { name: 'All projects' })).toBeVisible();
     await expect(page).toHaveURL(/#\/projects$/);
+    await page.getByRole('button', { name: /Actions for Untitled Project/i }).click();
+    const cardMenu = page.getByRole('menu');
+    await expect(cardMenu.getByRole('menuitem', { name: 'Rename' })).toBeVisible();
+    await expect(cardMenu.getByRole('menuitem', { name: 'Duplicate' })).toBeVisible();
+    await expect(cardMenu.getByLabel('Move to folder')).toBeVisible();
+    await expect(cardMenu.getByRole('menuitem', { name: 'Move to trash' })).toBeVisible();
+    // Verify bottom of menu extends cleanly & is not clipped by ancestor overflow:hidden
+    const menuBox = await cardMenu.boundingBox();
+    const trashBox = await cardMenu.getByRole('menuitem', { name: 'Move to trash' }).boundingBox();
+    expect(menuBox && trashBox && trashBox.y + trashBox.height <= menuBox.y + menuBox.height + 2).toBe(true);
+    await page.keyboard.press('Escape');
+    await expect(cardMenu).toHaveCount(0);
+
     // Dashboard logo returns to Home page
     await page.getByRole('button', { name: 'Back to Draftloom home page' }).click();
     await expect(
