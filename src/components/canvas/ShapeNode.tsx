@@ -76,13 +76,13 @@ export function ShapeNode({ id, data, selected, width, height }: NodeProps<Draft
   const fill = isTransparent
     ? 'transparent'
     : (data.style?.fill ??
-      (data.shape === 'sticky' ? '#FCF4CE' : data.shape === 'frame' ? 'transparent' : 'var(--bg-surface)'));
+      (data.shape === 'sticky' ? '#FCF4CE' : data.shape === 'frame' ? 'transparent' : '#0b0b0b'));
   const stroke = data.connectHighlight
-    ? 'var(--accent)'
-    : (data.style?.stroke ?? (selected ? 'var(--accent)' : data.shape === 'sticky' ? '#B59B3B' : 'var(--border-strong)'));
-  const strokeWidth = data.connectHighlight ? 2.6 : (data.style?.strokeWidth ?? (selected ? 2.2 : 1.5));
+    ? '#47c7b1'
+    : (data.style?.stroke ?? (selected ? '#47c7b1' : data.shape === 'sticky' ? '#B59B3B' : '#f2f2ec'));
+  const strokeWidth = data.connectHighlight ? 2.6 : (data.style?.strokeWidth ?? (selected ? 2.4 : 1.9));
   const textColor =
-    data.style?.textColor ?? (data.shape === 'sticky' ? '#1B201E' : 'var(--ink)');
+    data.style?.textColor ?? (data.shape === 'sticky' ? '#1B201E' : '#f5f5f0');
   const vertical = data.style?.textOrientation === 'vertical';
   const dash = strokeDash(data.style?.lineStyle ?? (data.shape === 'frame' ? 'dashed' : undefined));
   const rotation = data.rotation ? `rotate(${data.rotation}deg)` : undefined;

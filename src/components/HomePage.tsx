@@ -1225,8 +1225,8 @@ export function HomePage() {
           </div>
         </div>
 
-        {/* Taller Draftloom wordmark fading smoothly from top */}
-        <div className="max-w-[1360px] mx-auto px-3 overflow-hidden">
+        {/* Full-width balanced Draftloom wordmark fading smoothly from top */}
+        <div className="w-full px-3 sm:px-6 overflow-hidden">
           <div className="dl-home-giant-wordmark" aria-hidden="true">
             Draftloom
           </div>

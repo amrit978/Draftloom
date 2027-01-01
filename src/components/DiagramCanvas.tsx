@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Background,
   ConnectionMode,
   MarkerType,
   MiniMap,
@@ -178,7 +177,7 @@ function CanvasInner() {
   const [draftCommentPos, setDraftCommentPos] = useState<{ x: number; y: number; sx: number; sy: number } | null>(null);
   const [draftCommentText, setDraftCommentText] = useState('');
   const [drawMode, setDrawMode] = useState<'pen' | 'eraser'>('pen');
-  const [drawColor, setDrawColor] = useState('#0E6B5C');
+  const [drawColor, setDrawColor] = useState('#f5f5f0');
   const [drawSize, setDrawSize] = useState(4);
   const draggingFreeLineEndRef = useRef<{ id: string; end: 1 | 2 | 'bend' } | null>(null);
   const reconnectingEdgeRef = useRef<{ edgeId: string; end: 'source' | 'target' } | null>(null);
@@ -382,7 +381,7 @@ function CanvasInner() {
             : 0;
 
       const edgeLayout = activeDiagram.layout.edges[e.id];
-      const strokeColor = edgeLayout?.stroke ?? 'var(--border-strong)';
+      const strokeColor = edgeLayout?.stroke ?? '#eaeae2';
 
       return {
         id: e.id,
@@ -398,16 +397,16 @@ function CanvasInner() {
         selected: selectedEdgeIds.includes(e.id),
         style: {
           stroke: strokeColor,
-          strokeWidth: selectedEdgeIds.includes(e.id) ? 2.4 : 1.75,
+          strokeWidth: selectedEdgeIds.includes(e.id) ? 2.6 : 2,
           strokeDasharray: isDashed ? '6 4' : undefined,
         },
         markerEnd:
           e.operator === '--' || isCard
             ? undefined
-            : { type: MarkerType.ArrowClosed, color: selectedEdgeIds.includes(e.id) ? 'var(--accent)' : strokeColor },
+            : { type: MarkerType.ArrowClosed, color: selectedEdgeIds.includes(e.id) ? '#47c7b1' : strokeColor },
         markerStart:
           e.operator === '<->'
-            ? { type: MarkerType.ArrowClosed, color: selectedEdgeIds.includes(e.id) ? 'var(--accent)' : strokeColor }
+            ? { type: MarkerType.ArrowClosed, color: selectedEdgeIds.includes(e.id) ? '#47c7b1' : strokeColor }
             : undefined,
       };
     });
@@ -614,8 +613,8 @@ function CanvasInner() {
           kind: activeTool === 'line' ? 'line' : 'arrow',
           route: activeTool === 'arrow' ? 'orthogonal' : 'straight',
           bendOffset: 0,
-          color: '#4c5551',
-          strokeWidth: 1.8,
+          color: '#f2f2ec',
+          strokeWidth: 2,
           lineStyle: 'solid',
         });
         setConnectDraft(null);
@@ -1037,7 +1036,7 @@ function CanvasInner() {
             activeTool === 'arrow' || activeTool === 'line' ? 'dl-connecting-mode' : ''
           }`}
           style={{
-            background: 'var(--bg-canvas)',
+            background: '#000000',
             cursor:
               activeTool === 'rect' ||
               activeTool === 'ellipse' ||
@@ -1235,13 +1234,17 @@ function CanvasInner() {
               </defs>
             </svg>
 
-            <Background gap={16} size={1} color="var(--border)" />
             <MiniMap
               zoomable
               pannable
-              nodeColor="var(--accent)"
-              maskColor="rgba(0,0,0,0.08)"
-              style={{ width: 132, height: 84 }}
+              nodeColor="#47c7b1"
+              maskColor="rgba(255,255,255,0.08)"
+              style={{
+                width: 132,
+                height: 84,
+                background: '#0c0c0c',
+                borderColor: '#2a2a2a',
+              }}
             />
 
             {/* Scene-coordinate portal: freehand strokes, alignment snap guides, and drag-to-draw ghost */}
@@ -1280,7 +1283,7 @@ function CanvasInner() {
                 {/* Standalone free arrows & lines (auto-bending elbow/arc/straight + draggable endpoints & bend handle!) */}
                 {(activeDiagram.layout.freeLines ?? []).map((line) => {
                   const isSel = line.id === selectedFreeLineId;
-                  const strokeCol = isSel ? 'var(--accent)' : (line.color ?? 'var(--border-strong)');
+                  const strokeCol = isSel ? '#47c7b1' : (line.color ?? '#f2f2ec');
                   const dash =
                     line.lineStyle === 'dashed'
                       ? '6 4'

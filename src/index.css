@@ -712,18 +712,18 @@
   font-family: 'Arial Black', 'Segoe UI Black', system-ui, -apple-system, sans-serif;
   font-weight: 900;
   letter-spacing: -0.04em;
-  line-height: 0.9;
-  font-size: clamp(3.6rem, 16.5vw, 15.2rem);
-  padding-top: 0.22em;
-  padding-bottom: 0.06em;
-  transform: scaleY(1.3);
+  line-height: 0.88;
+  font-size: clamp(3.6rem, 18.2vw, 17rem);
+  padding-top: 0.14em;
+  padding-bottom: 0.08em;
+  transform: scaleY(1.12);
   transform-origin: bottom center;
   background: linear-gradient(
     180deg,
-    rgba(250, 249, 246, 0.03) 0%,
-    rgba(250, 249, 246, 0.22) 32%,
-    rgba(250, 249, 246, 0.72) 74%,
-    rgba(250, 249, 246, 0.96) 100%
+    rgba(250, 249, 246, 0.02) 0%,
+    rgba(250, 249, 246, 0.2) 34%,
+    rgba(250, 249, 246, 0.76) 78%,
+    rgba(250, 249, 246, 0.98) 100%
   );
   -webkit-background-clip: text;
   background-clip: text;
