@@ -45,6 +45,19 @@ test.describe('Draftloom UI and accessibility', () => {
       await expect(page.locator(`#${id}`)).toHaveCount(1);
     }
 
+    // Verify interactive showcase controls respond live (no dead buttons!)
+    await page.getByRole('button', { name: 'Transparent' }).click();
+    await expect(page.getByRole('button', { name: 'Filled' })).toBeVisible();
+    await page.getByRole('button', { name: 'Diamond', exact: true }).click();
+    await page.getByRole('button', { name: 'Arc (curve)' }).click();
+    await page.getByRole('button', { name: 'Flip arrow bend' }).click();
+    await page.getByRole('button', { name: 'Flowchart', exact: true }).click();
+    await expect(page.getByText('approval.dsl')).toBeVisible();
+    await page.getByRole('tab', { name: 'Backlinks' }).click();
+    await expect(page.getByText(/Referenced by/)).toBeVisible();
+    await page.getByRole('button', { name: 'arch.dsl' }).click();
+    await expect(page.getByText(/diagram architecture "Orders"/)).toBeVisible();
+
     // Footer theme dropdown switches theme live
     await page.getByLabel('App Theme').selectOption('dark');
     expect(await page.locator('html').getAttribute('data-theme')).toBe('dark');

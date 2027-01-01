@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import {
   Download,
   FileCode2,
@@ -12,6 +12,7 @@ import {
   Pause,
   Play,
   Plus,
+  RotateCcw,
   Settings,
   Terminal,
   Upload,
@@ -24,22 +25,94 @@ import { useEditorStore } from '../store/useEditorStore';
 
 const RIBBON_WORDS = ['DRAFT', 'WEAVE', 'DIAGRAM', 'CODE', 'LOCAL', 'SHIP'];
 
-function WovenDIcon({
-  size = 26,
-  fill = '#ffffff',
-}: {
-  size?: number;
-  fill?: string;
-}) {
+const SHAPE_OPTIONS = [
+  { id: 'rect', label: 'Rect' },
+  { id: 'rounded', label: 'Round' },
+  { id: 'circle', label: 'Circle' },
+  { id: 'diamond', label: 'Diamond' },
+  { id: 'hex', label: 'Hex' },
+  { id: 'cylinder', label: 'DB' },
+  { id: 'cloud', label: 'Cloud' },
+  { id: 'queue', label: 'Queue' },
+] as const;
+
+type DemoShapeId = (typeof SHAPE_OPTIONS)[number]['id'];
+type DemoRoute = 'orthogonal' | 'smooth' | 'straight';
+type DemoDslTab = 'arch' | 'flow' | 'seq';
+type DemoDocTab = 'spec' | 'links' | 'comment';
+type DemoFileId = 'doc' | 'meta' | 'dsl' | 'layout' | 'assets';
+
+const DSL_DEMOS: Record<
+  DemoDslTab,
+  { label: string; filename: string; lines: string[]; nodes: string[] }
+> = {
+  arch: {
+    label: 'Architecture',
+    filename: 'architecture.dsl',
+    lines: [
+      'diagram architecture',
+      'api "Gateway"',
+      'queue "Events"',
+      'db "Orders"',
+      'api -> queue',
+      'queue -> db',
+    ],
+    nodes: ['Gateway', 'Events', 'Orders'],
+  },
+  flow: {
+    label: 'Flowchart',
+    filename: 'approval.dsl',
+    lines: [
+      'diagram flowchart',
+      'start "Submit"',
+      'check "Valid?"',
+      'done "Merged"',
+      'start -> check',
+      'check -> done : "Yes"',
+    ],
+    nodes: ['Submit', 'Valid?', 'Merged'],
+  },
+  seq: {
+    label: 'Sequence',
+    filename: 'checkout.dsl',
+    lines: [
+      'diagram sequence',
+      'user "Client"',
+      'api "API"',
+      'db "Database"',
+      'user -> api : "Pay"',
+      'api -> db : "Commit"',
+    ],
+    nodes: ['Client', 'API', 'Database'],
+  },
+};
+
+const FILE_PREVIEWS: Record<DemoFileId, { path: string; body: string }> = {
+  doc: {
+    path: 'my-project.dloom/doc.md',
+    body: '# Orders Service\n\nLinked notes: [[Checkout-Flow]]\n\n- [x] Idempotent writes\n- [ ] Retry backoff spec',
+  },
+  meta: {
+    path: 'my-project.dloom/meta.json',
+    body: '{\n  "schemaVersion": 1,\n  "title": "Orders Service",\n  "tags": ["backend", "local"]\n}',
+  },
+  dsl: {
+    path: 'my-project.dloom/diagrams/architecture.dsl',
+    body: 'diagram architecture "Orders"\napi "Gateway"\ndb "Postgres"\napi -> db : "SQL"',
+  },
+  layout: {
+    path: 'my-project.dloom/diagrams/architecture.layout.json',
+    body: '{\n  "nodes": {\n    "api": { "x": 120, "y": 80 },\n    "db": { "x": 380, "y": 80 }\n  }\n}',
+  },
+  assets: {
+    path: 'my-project.dloom/assets/',
+    body: 'Sanitized custom SVGs and images\nstored right beside your project.\nZero cloud upload required.',
+  },
+};
+
+function WovenDIcon({ size = 26, fill = '#ffffff' }: { size?: number; fill?: string }) {
   return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 128 128"
-      fill="none"
-      aria-hidden="true"
-      className="shrink-0"
-    >
+    <svg width={size} height={size} viewBox="0 0 128 128" fill="none" aria-hidden="true" className="shrink-0">
       <path
         d="M47 73 V32 H61 A32 32 0 0 1 61 96 H42.5"
         stroke={fill}
@@ -58,13 +131,112 @@ function WovenDIcon({
   );
 }
 
+/** Interactive mouse-reactive 3D tilt wrapper for showcase media wells. */
+function TiltWell({ children, className }: { children: ReactNode; className: string }) {
+  const [tilt, setTilt] = useState({ rx: 0, ry: 0 });
+  return (
+    <div
+      className={`${className} dl-interactive-tile`}
+      onPointerMove={(e) => {
+        if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+        const r = e.currentTarget.getBoundingClientRect();
+        const px = (e.clientX - r.left) / r.width - 0.5;
+        const py = (e.clientY - r.top) / r.height - 0.5;
+        setTilt({ rx: -py * 7, ry: px * 7 });
+      }}
+      onPointerLeave={() => setTilt({ rx: 0, ry: 0 })}
+    >
+      <div
+        className="dl-interactive-tile-inner w-full flex flex-col items-center justify-center"
+        style={{ transform: `rotateX(${tilt.rx}deg) rotateY(${tilt.ry}deg)` }}
+      >
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function GlassCube() {
+  return (
+    <div className="dl-3d-cube" aria-hidden="true">
+      <span className="f-front" />
+      <span className="f-back" />
+      <span className="f-right" />
+      <span className="f-left" />
+      <span className="f-top" />
+      <span className="f-bottom" />
+    </div>
+  );
+}
+
+function ShapePreviewSvg({ shape, filled }: { shape: DemoShapeId; filled: boolean }) {
+  const fill = filled ? 'rgba(71, 199, 177, 0.28)' : 'transparent';
+  const stroke = filled ? '#86efdb' : '#faf9f6';
+  return (
+    <svg viewBox="0 0 120 74" className="w-28 h-[68px]" aria-hidden="true">
+      {shape === 'rect' && (
+        <rect x="16" y="12" width="88" height="50" rx="3" fill={fill} stroke={stroke} strokeWidth="2.6" />
+      )}
+      {shape === 'rounded' && (
+        <rect x="16" y="12" width="88" height="50" rx="14" fill={fill} stroke={stroke} strokeWidth="2.6" />
+      )}
+      {shape === 'circle' && (
+        <ellipse cx="60" cy="37" rx="36" ry="26" fill={fill} stroke={stroke} strokeWidth="2.6" />
+      )}
+      {shape === 'diamond' && (
+        <polygon points="60,8 106,37 60,66 14,37" fill={fill} stroke={stroke} strokeWidth="2.6" />
+      )}
+      {shape === 'hex' && (
+        <polygon points="34,11 86,11 106,37 86,63 34,63 14,37" fill={fill} stroke={stroke} strokeWidth="2.6" />
+      )}
+      {shape === 'cylinder' && (
+        <>
+          <path
+            d="M24 22 C24 12 96 12 96 22 L96 52 C96 62 24 62 24 52 Z"
+            fill={fill}
+            stroke={stroke}
+            strokeWidth="2.6"
+          />
+          <ellipse cx="60" cy="22" rx="36" ry="9" fill={fill} stroke={stroke} strokeWidth="2.6" />
+        </>
+      )}
+      {shape === 'cloud' && (
+        <path
+          d="M32 56 H86 A16 16 0 0 0 86 26 A20 20 0 0 0 48 18 A16 16 0 0 0 32 56 Z"
+          fill={fill}
+          stroke={stroke}
+          strokeWidth="2.6"
+        />
+      )}
+      {shape === 'queue' && (
+        <>
+          <rect x="16" y="16" width="88" height="42" rx="10" fill={fill} stroke={stroke} strokeWidth="2.6" />
+          <line x1="42" y1="16" x2="42" y2="58" stroke={stroke} strokeWidth="2.4" />
+          <line x1="78" y1="16" x2="78" y2="58" stroke={stroke} strokeWidth="2.4" />
+        </>
+      )}
+    </svg>
+  );
+}
+
 export function HomePage() {
   const { setShowHome, setSection, openModal, refreshWorkspace, theme, setTheme } = useAppStore();
   const openDocument = useEditorStore((s) => s.openDocument);
+
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [marqueePaused, setMarqueePaused] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [creating, setCreating] = useState(false);
+
+  // Interactive showcase states
+  const [demoShape, setDemoShape] = useState<DemoShapeId>('cylinder');
+  const [demoFilled, setDemoFilled] = useState(false);
+  const [demoRoute, setDemoRoute] = useState<DemoRoute>('orthogonal');
+  const [demoFlip, setDemoFlip] = useState(false);
+  const [demoDslTab, setDemoDslTab] = useState<DemoDslTab>('arch');
+  const [demoDocTab, setDemoDocTab] = useState<DemoDocTab>('spec');
+  const [demoNote, setDemoNote] = useState('Verify exponential backoff cap at 60s.');
+  const [demoFile, setDemoFile] = useState<DemoFileId>('doc');
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 120);
@@ -79,15 +251,17 @@ export function HomePage() {
     setMobileMenuOpen(false);
   };
 
-  const handleCreateProject = async () => {
+  const handleCreateProject = async (initialDsl?: { name: string; dsl: string; title: string }) => {
     if (creating) return;
     setCreating(true);
     try {
       const created = await getBackend().createDocument({
-        title: 'Untitled Project',
+        title: initialDsl?.title ?? 'Untitled Project',
         folderId: null,
+        initialDiagram: initialDsl ? { name: initialDsl.name, dsl: initialDsl.dsl } : undefined,
       });
       await refreshWorkspace();
+      // Always push #/projects before #/project/<id> so Back returns to Dashboard, then Home
       setShowHome(false);
       await openDocument(created.meta.id);
     } finally {
@@ -95,26 +269,41 @@ export function HomePage() {
     }
   };
 
+  const activeDsl = DSL_DEMOS[demoDslTab];
+  const bendX = demoFlip ? 286 : 186;
+  const arrowPath =
+    demoRoute === 'orthogonal'
+      ? `M 48 56 L ${bendX - 10} 56 Q ${bendX} 56 ${bendX} 66 L ${bendX} 154 Q ${bendX} 164 ${bendX + 10} 164 L 386 164`
+      : demoRoute === 'smooth'
+        ? `M 48 56 Q ${demoFlip ? 300 : 120} ${demoFlip ? 30 : 210} 386 164`
+        : 'M 48 56 L 386 164';
+  const handlePt: [number, number] =
+    demoRoute === 'orthogonal'
+      ? [bendX, 110]
+      : demoRoute === 'smooth'
+        ? [demoFlip ? 259 : 169, demoFlip ? 70 : 160]
+        : [217, 110];
+
   return (
     <div className="dl-home" id="top">
-      {/* Top navigation bar (transparent over sky, floating pill logo & button on scroll) */}
+      {/* Top navigation bar */}
       <header className="fixed top-0 left-0 right-0 z-40 h-20 flex items-center">
         <div className="w-full max-w-[1360px] mx-auto px-5 sm:px-8 flex items-center justify-between gap-4">
           <a
             href="#top"
             className={`inline-flex items-center gap-2 font-bold text-lg tracking-tight shrink-0 transition-all duration-200 ${
               scrolled
-                ? 'bg-white text-[#111214] px-4 py-2 rounded-full shadow-lg'
-                : 'text-white px-1 py-1'
+                ? 'bg-[#faf9f6] text-[#0c211d] px-4 py-2 rounded-full shadow-lg'
+                : 'text-[#faf9f6] px-1 py-1'
             }`}
           >
-            <WovenDIcon size={24} fill={scrolled ? '#111214' : '#ffffff'} />
+            <WovenDIcon size={24} fill={scrolled ? '#0c211d' : '#faf9f6'} />
             <span>Draftloom</span>
           </a>
 
           {!scrolled && (
             <nav
-              className="hidden lg:flex items-center gap-7 text-[15px] font-semibold text-white/95"
+              className="hidden lg:flex items-center gap-7 text-[15px] font-semibold text-[#faf9f6]/95"
               aria-label="Primary"
             >
               <a href="#canvas" className="hover:underline underline-offset-4">
@@ -154,7 +343,7 @@ export function HomePage() {
             <button
               type="button"
               onClick={() => goToDashboard('all')}
-              className="inline-flex items-center justify-center h-10 px-5 rounded-full bg-white text-[#111214] text-sm font-semibold shadow-sm hover:bg-[#f2f3f5] transition-colors cursor-pointer"
+              className="inline-flex items-center justify-center h-10 px-5 rounded-full bg-[#faf9f6] text-[#0c211d] text-sm font-semibold shadow-sm hover:bg-white transition-colors cursor-pointer"
             >
               Open App
             </button>
@@ -163,7 +352,7 @@ export function HomePage() {
           <button
             type="button"
             className={`lg:hidden inline-flex items-center justify-center w-11 h-11 rounded-full cursor-pointer ${
-              scrolled ? 'bg-white text-[#111214] shadow-lg' : 'text-white hover:bg-white/15'
+              scrolled ? 'bg-[#faf9f6] text-[#0c211d] shadow-lg' : 'text-[#faf9f6] hover:bg-white/15'
             }`}
             aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
             aria-expanded={mobileMenuOpen}
@@ -175,7 +364,7 @@ export function HomePage() {
 
         {mobileMenuOpen && (
           <nav
-            className="lg:hidden absolute top-20 left-4 right-4 rounded-3xl p-5 flex flex-col gap-2 text-base font-semibold text-white border border-white/15 shadow-2xl"
+            className="lg:hidden absolute top-20 left-4 right-4 rounded-3xl p-5 flex flex-col gap-2 text-base font-semibold text-[#faf9f6] border border-white/15 shadow-2xl"
             style={{ background: '#0c2f29' }}
             aria-label="Mobile navigation"
           >
@@ -221,16 +410,16 @@ export function HomePage() {
       </header>
 
       <main>
-        {/* HERO: exact asymmetric 2-column split + bottom centered dual CTAs */}
+        {/* HERO */}
         <section className="relative pt-24 pb-16 sm:pt-32 sm:pb-24 px-5 sm:px-8 overflow-x-clip">
           <div className="max-w-[1300px] mx-auto grid lg:grid-cols-12 gap-8 lg:gap-6 items-center">
             <div className="lg:col-span-5 text-left relative z-10">
-              <h1 className="dl-home-display text-[42px] sm:text-[54px] lg:text-[56px] text-white">
+              <h1 className="dl-home-display text-[42px] sm:text-[54px] lg:text-[56px] text-[#faf9f6]">
                 Docs &amp; diagrams that live in your folders
               </h1>
-              <p className="mt-6 text-base sm:text-[19px] leading-[1.5] text-white/90 max-w-[460px] font-medium">
+              <p className="mt-6 text-base sm:text-[19px] leading-[1.5] text-[#e3ece9] max-w-[460px] font-medium">
                 Draftloom is built for writing specs beside live architecture diagrams, auto-bending
-                arrows, and two-way DSL code. Free, open source, and offline by default.
+                arrows, and two-way DSL code. Free, open source, saved right in your browser cache.
               </p>
             </div>
 
@@ -254,7 +443,6 @@ export function HomePage() {
             </div>
           </div>
 
-          {/* Centered dual rounded CTAs directly beneath hero columns */}
           <div className="max-w-3xl mx-auto mt-10 sm:mt-14 flex flex-col sm:flex-row items-center justify-center gap-4">
             <button
               type="button"
@@ -276,84 +464,109 @@ export function HomePage() {
           </div>
         </section>
 
-        {/* CARD 1: Media LEFT (magenta) -> Text RIGHT */}
+        {/* CARD 1: Interactive 3D Shape & Fill Playground */}
         <section id="canvas" className="px-5 sm:px-8 py-10 sm:py-16">
           <div className="max-w-[1220px] mx-auto dl-home-card-outer">
+            <div className="hidden sm:block absolute -top-7 right-12 z-20">
+              <GlassCube />
+            </div>
             <div className="grid lg:grid-cols-12 gap-8 lg:gap-12 items-center">
-              <div className="lg:col-span-7 dl-home-card-media dl-media-amber">
-                <div className="relative w-full max-w-[460px] flex flex-col items-center gap-5">
-                  {/* Mock floating shape-picker card */}
-                  <div className="w-full rounded-[28px] bg-[#161c1a]/95 border border-white/15 p-5 shadow-2xl">
-                    <div className="flex items-center justify-between text-xs font-semibold text-white/75 mb-4">
-                      <span>Shapes &amp; Icons</span>
-                      <span className="px-2.5 py-0.5 rounded-full bg-[#47c7b1]/20 text-[#86efdb]">
-                        Transparent
-                      </span>
+              <TiltWell className="lg:col-span-7 dl-home-card-media dl-media-amber">
+                <div className="w-full max-w-[460px] flex flex-col items-center gap-4">
+                  <div className="w-full rounded-[28px] bg-[#161c1a]/95 border border-white/15 p-5 shadow-2xl space-y-4">
+                    <div className="flex items-center justify-between text-xs font-semibold text-white/80">
+                      <span>Try a shape</span>
+                      <button
+                        type="button"
+                        onClick={() => setDemoFilled((v) => !v)}
+                        className="px-3 py-1 rounded-full bg-[#47c7b1]/20 hover:bg-[#47c7b1]/35 text-[#86efdb] transition-colors cursor-pointer"
+                      >
+                        {demoFilled ? 'Filled' : 'Transparent'}
+                      </button>
                     </div>
-                    <div className="grid grid-cols-4 gap-3">
-                      {['Rect', 'Round', 'Circle', 'Diamond', 'Hex', 'DB', 'Cloud', 'Queue'].map(
-                        (name, idx) => (
-                          <div
-                            key={name}
-                            className={`rounded-xl py-3 text-center text-xs font-semibold border ${
-                              idx === 5
-                                ? 'bg-[#0e6b5c] border-[#47c7b1] text-white'
-                                : 'bg-white/5 border-white/12 text-white/85'
-                            }`}
-                          >
-                            {name}
-                          </div>
-                        )
-                      )}
+                    <div className="rounded-2xl bg-[#0d1413] border border-white/10 py-3 flex items-center justify-center">
+                      <ShapePreviewSvg shape={demoShape} filled={demoFilled} />
+                    </div>
+                    <div className="grid grid-cols-4 gap-2">
+                      {SHAPE_OPTIONS.map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => setDemoShape(opt.id)}
+                          className={`rounded-xl py-2.5 text-center text-xs font-semibold border transition-all cursor-pointer ${
+                            demoShape === opt.id
+                              ? 'bg-[#0e6b5c] border-[#47c7b1] text-white scale-[1.03]'
+                              : 'bg-white/5 hover:bg-white/12 border-white/12 text-white/85'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
                     </div>
                   </div>
                   <button
                     type="button"
                     onClick={() => openModal('icons')}
-                    className="inline-flex items-center gap-2 px-6 py-3 rounded-2xl bg-[#0e6b5c] hover:bg-[#138270] border border-[#47c7b1]/40 text-white text-sm font-semibold shadow-xl transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-2 px-6 py-3 rounded-2xl bg-[#0e6b5c] hover:bg-[#138270] border border-[#47c7b1]/45 text-white text-sm font-semibold shadow-xl transition-colors cursor-pointer"
                   >
                     <Upload size={16} aria-hidden="true" />
                     Browse Icon Palette
                   </button>
                 </div>
-              </div>
+              </TiltWell>
 
               <div className="lg:col-span-5 px-4 sm:px-6 py-2 lg:pr-10 text-left space-y-5">
-                <h2 className="dl-home-display text-3xl sm:text-[42px] text-white">
+                <h2 className="dl-home-display text-3xl sm:text-[42px] text-[#faf9f6]">
                   Make your diagrams stand out
                 </h2>
-                <p className="text-base sm:text-[18px] leading-[1.55] text-white/88 font-medium">
+                <p className="text-base sm:text-[18px] leading-[1.55] text-[#e3ece9] font-medium">
                   Start with clean blank shapes, morph any node in place without losing connectors,
                   switch between transparent and filled styles, or drop in sanitized custom SVGs and
                   cloud icons.
                 </p>
+                <button
+                  type="button"
+                  onClick={() => void handleCreateProject()}
+                  className="dl-home-btn-accent cursor-pointer"
+                >
+                  <Plus size={16} aria-hidden="true" />
+                  Try on a blank canvas
+                </button>
               </div>
             </div>
           </div>
         </section>
 
-        {/* CARD 2: Text LEFT -> Media RIGHT (emerald) */}
+        {/* CARD 2: Interactive Auto-Bending Arrow Showcase */}
         <section id="arrows" className="px-5 sm:px-8 py-10 sm:py-16">
           <div className="max-w-[1220px] mx-auto dl-home-card-outer">
+            <div className="hidden sm:block absolute -top-6 left-10 z-20 dl-3d-cylinder" aria-hidden="true" />
             <div className="grid lg:grid-cols-12 gap-8 lg:gap-12 items-center">
               <div className="lg:col-span-5 order-2 lg:order-1 px-4 sm:px-6 py-2 lg:pl-10 text-left space-y-5">
-                <h2 className="dl-home-display text-3xl sm:text-[42px] text-white">
+                <h2 className="dl-home-display text-3xl sm:text-[42px] text-[#faf9f6]">
                   Bend arrows anywhere you draw
                 </h2>
-                <p className="text-base sm:text-[18px] leading-[1.55] text-white/88 font-medium">
+                <p className="text-base sm:text-[18px] leading-[1.55] text-[#e3ece9] font-medium">
                   Draw straight, curved, or auto-bending orthogonal arrows freely on empty canvas
-                  with no helper box required. Drag the center handle to reshape elbows or arcs, or
-                  sketch freely with the pen and eraser dock.
+                  with no helper box required. Switch route styles live or flip the bend right here.
                 </p>
+                <button
+                  type="button"
+                  onClick={() => setDemoFlip((f) => !f)}
+                  className="dl-home-btn-white cursor-pointer"
+                >
+                  <RotateCcw size={16} aria-hidden="true" />
+                  Flip arrow bend
+                </button>
               </div>
 
-              <div className="lg:col-span-7 order-1 lg:order-2 dl-home-card-media dl-media-emerald">
-                <div className="w-full max-w-[490px] rounded-[28px] bg-[#111716]/92 border border-white/15 p-5 shadow-2xl">
+              <TiltWell className="lg:col-span-7 order-1 lg:order-2 dl-home-card-media dl-media-emerald">
+                <div className="w-full max-w-[490px] rounded-[28px] bg-[#111716]/95 border border-white/15 p-5 shadow-2xl">
                   <svg
-                    viewBox="0 0 440 230"
+                    viewBox="0 0 440 220"
                     className="w-full h-auto"
                     role="img"
-                    aria-label="Free auto-bending elbow arrow with draggable endpoint dots and center bend handle"
+                    aria-label="Interactive arrow preview showing selectable elbow, arc, or straight routing"
                   >
                     <defs>
                       <marker
@@ -369,105 +582,156 @@ export function HomePage() {
                       </marker>
                     </defs>
                     <path
-                      d="M 48 56 L 176 56 Q 186 56 186 66 L 186 154 Q 186 164 196 164 L 386 164"
+                      d={arrowPath}
                       fill="none"
                       stroke="#47C7B1"
                       strokeWidth="4"
                       markerEnd="url(#cardArrow)"
+                      style={{ transition: 'd 220ms ease' }}
                     />
                     <circle cx="48" cy="56" r="8" fill="#111716" stroke="#47C7B1" strokeWidth="3" />
-                    <circle cx="186" cy="110" r="8" fill="#47C7B1" stroke="#111716" strokeWidth="3" />
+                    <circle
+                      cx={handlePt[0]}
+                      cy={handlePt[1]}
+                      r="8.5"
+                      fill="#47C7B1"
+                      stroke="#111716"
+                      strokeWidth="3"
+                    />
                     <circle cx="386" cy="164" r="8" fill="#111716" stroke="#47C7B1" strokeWidth="3" />
                     <path
                       d="M 52 192 C 98 168, 134 212, 184 188"
                       fill="none"
                       stroke="#e6faf5"
-                      strokeWidth="5"
+                      strokeWidth="4.5"
                       strokeLinecap="round"
                     />
-                    <rect
-                      x="252"
-                      y="32"
-                      width="144"
-                      height="66"
-                      rx="14"
-                      fill="transparent"
-                      stroke="#ffffff"
-                      strokeWidth="2.5"
-                    />
                   </svg>
-                  <div className="mt-3 flex items-center justify-center gap-2 text-xs font-semibold">
-                    <span className="px-3 py-1 rounded-full bg-[#47c7b1] text-[#0b1312]">
-                      Elbow (bend)
-                    </span>
-                    <span className="px-3 py-1 rounded-full bg-white/10 text-white/85">
-                      Arc (curve)
-                    </span>
-                    <span className="px-3 py-1 rounded-full bg-white/10 text-white/85">
-                      Straight
-                    </span>
+                  <div className="mt-3 flex flex-wrap items-center justify-center gap-2 text-xs font-semibold">
+                    {([
+                      ['orthogonal', 'Elbow (bend)'],
+                      ['smooth', 'Arc (curve)'],
+                      ['straight', 'Straight'],
+                    ] as const).map(([mode, label]) => (
+                      <button
+                        key={mode}
+                        type="button"
+                        onClick={() => setDemoRoute(mode)}
+                        className={`px-3.5 py-1.5 rounded-full transition-colors cursor-pointer ${
+                          demoRoute === mode
+                            ? 'bg-[#47c7b1] text-[#091412]'
+                            : 'bg-white/10 hover:bg-white/20 text-white/90'
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    ))}
                   </div>
                 </div>
-              </div>
+              </TiltWell>
             </div>
           </div>
         </section>
 
-        {/* CARD 3: Media LEFT (indigo) -> Text RIGHT */}
+        {/* CARD 3: Interactive Live DSL Preview */}
         <section id="dsl" className="px-5 sm:px-8 py-10 sm:py-16">
           <div className="max-w-[1220px] mx-auto dl-home-card-outer">
+            <div className="hidden sm:block absolute -top-5 right-14 z-20 dl-3d-prism" aria-hidden="true" />
             <div className="grid lg:grid-cols-12 gap-8 lg:gap-12 items-center">
-              <div className="lg:col-span-7 dl-home-card-media dl-media-slate">
-                <div className="w-full max-w-[460px] flex flex-col sm:flex-row items-stretch gap-4">
-                  <div className="flex-1 rounded-2xl bg-[#101819] border border-white/12 p-4 font-mono text-xs leading-relaxed text-left shadow-2xl">
-                    <div className="text-white/55 mb-2 flex items-center gap-1.5">
-                      <FileCode2 size={14} aria-hidden="true" />
-                      <span>architecture.dsl</span>
-                    </div>
-                    <div className="text-[#7fd9e8]">diagram architecture</div>
-                    <div className="text-white/90 mt-2">api &quot;Gateway&quot;</div>
-                    <div className="text-white/90">queue &quot;Events&quot;</div>
-                    <div className="text-white/90">db &quot;Orders&quot;</div>
-                    <div className="text-[#47c7b1] mt-2">api -&gt; queue</div>
-                    <div className="text-[#47c7b1]">queue -&gt; db</div>
+              <TiltWell className="lg:col-span-7 dl-home-card-media dl-media-slate">
+                <div className="w-full max-w-[490px] space-y-3">
+                  <div className="flex flex-wrap gap-2 justify-center sm:justify-start">
+                    {(['arch', 'flow', 'seq'] as const).map((tabId) => (
+                      <button
+                        key={tabId}
+                        type="button"
+                        onClick={() => setDemoDslTab(tabId)}
+                        className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-colors cursor-pointer ${
+                          demoDslTab === tabId
+                            ? 'bg-[#faf9f6] text-[#0b262a]'
+                            : 'bg-white/12 hover:bg-white/22 text-white'
+                        }`}
+                      >
+                        {DSL_DEMOS[tabId].label}
+                      </button>
+                    ))}
                   </div>
-                  <div className="flex flex-col justify-center gap-2.5">
-                    <span className="px-4 py-2.5 rounded-2xl bg-[#0e6b5c] border border-[#47c7b1]/35 text-white text-sm font-semibold shadow-lg">
-                      Two-way sync
-                    </span>
-                    <span className="px-4 py-2.5 rounded-2xl bg-[#161e1d] text-white/90 text-xs font-medium border border-white/10 shadow-lg">
-                      Invalid code keeps last valid canvas
-                    </span>
+                  <div className="flex flex-col sm:flex-row items-stretch gap-3.5">
+                    <div className="flex-1 rounded-2xl bg-[#0e1718] border border-white/12 p-4 font-mono text-xs leading-relaxed text-left shadow-2xl">
+                      <div className="text-white/60 mb-2 flex items-center gap-1.5">
+                        <FileCode2 size={14} aria-hidden="true" />
+                        <span>{activeDsl.filename}</span>
+                      </div>
+                      {activeDsl.lines.map((line, i) => (
+                        <div
+                          key={i}
+                          className={
+                            i === 0
+                              ? 'text-[#7fd9e8] mb-1.5'
+                              : line.includes('->')
+                                ? 'text-[#47c7b1]'
+                                : 'text-white/90'
+                          }
+                        >
+                          {line}
+                        </div>
+                      ))}
+                    </div>
+                    <div className="sm:w-40 flex flex-col justify-center gap-2 rounded-2xl bg-[#0e1718]/85 border border-white/12 p-3">
+                      {activeDsl.nodes.map((node, i) => (
+                        <div key={node} className="flex flex-col items-center gap-1.5">
+                          <div className="w-full py-2 px-2.5 rounded-xl bg-[#0e6b5c]/45 border border-[#47c7b1]/50 text-white text-xs font-semibold text-center">
+                            {node}
+                          </div>
+                          {i < activeDsl.nodes.length - 1 && (
+                            <div className="w-0.5 h-2.5 bg-[#47c7b1]" aria-hidden="true" />
+                          )}
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 </div>
-              </div>
+              </TiltWell>
 
               <div className="lg:col-span-5 px-4 sm:px-6 py-2 lg:pr-10 text-left space-y-5">
-                <h2 className="dl-home-display text-3xl sm:text-[42px] text-white">
+                <h2 className="dl-home-display text-3xl sm:text-[42px] text-[#faf9f6]">
                   Write code, watch it draw itself
                 </h2>
-                <p className="text-base sm:text-[18px] leading-[1.55] text-white/88 font-medium">
-                  Build flowcharts, cloud architecture, sequence diagrams, ER schemas, and BPMN
-                  swimlanes with a readable DSL. Manual positions stay intact every time you re-parse.
+                <p className="text-base sm:text-[18px] leading-[1.55] text-[#e3ece9] font-medium">
+                  Switch between Architecture, Flowchart, and Sequence DSL presets. Manual node
+                  positions stay intact every time you re-parse.
                 </p>
+                <button
+                  type="button"
+                  onClick={() =>
+                    void handleCreateProject({
+                      title: `${activeDsl.label} Draft`,
+                      name: activeDsl.label,
+                      dsl: activeDsl.lines.join('\n') + '\n',
+                    })
+                  }
+                  className="dl-home-btn-accent cursor-pointer"
+                >
+                  Open this preset in editor
+                </button>
               </div>
             </div>
           </div>
         </section>
 
-        {/* FULL-WIDTH MARQUEE RIBBON (matches Discord PLAY / CHAT / HANG OUT band) */}
+        {/* FULL-WIDTH MARQUEE RIBBON */}
         <div className="dl-home-ribbon my-10 sm:my-14 py-5 overflow-hidden">
           <div className="flex items-center">
             <div className="flex-1 overflow-hidden">
               <div
-                className="dl-home-marquee-track dl-home-display text-3xl sm:text-5xl text-white"
+                className="dl-home-marquee-track dl-home-display text-3xl sm:text-5xl text-[#faf9f6]"
                 data-paused={marqueePaused ? 'true' : 'false'}
               >
                 {[...RIBBON_WORDS, ...RIBBON_WORDS, ...RIBBON_WORDS, ...RIBBON_WORDS].map(
                   (word, idx) => (
                     <span key={`${word}-${idx}`} className="inline-flex items-center gap-10 whitespace-nowrap">
                       <span>{word}</span>
-                      <WovenDIcon size={34} fill="#ffffff" />
+                      <WovenDIcon size={34} fill="#faf9f6" />
                     </span>
                   )
                 )}
@@ -484,121 +748,247 @@ export function HomePage() {
           </div>
         </div>
 
-        {/* CARD 4: Text LEFT -> Media RIGHT (plum) */}
+        {/* CARD 4: Interactive Docs, Backlinks & Offline Comments */}
         <section id="docs" className="px-5 sm:px-8 py-10 sm:py-16">
           <div className="max-w-[1220px] mx-auto dl-home-card-outer">
+            <div className="hidden sm:block absolute -top-4 left-12 z-20 dl-3d-pill-shape" aria-hidden="true" />
             <div className="grid lg:grid-cols-12 gap-8 lg:gap-12 items-center">
               <div className="lg:col-span-5 order-2 lg:order-1 px-4 sm:px-6 py-2 lg:pl-10 text-left space-y-5">
-                <h2 className="dl-home-display text-3xl sm:text-[42px] text-white">
+                <h2 className="dl-home-display text-3xl sm:text-[42px] text-[#faf9f6]">
                   Specs, wikilinks &amp; comments together
                 </h2>
-                <p className="text-base sm:text-[18px] leading-[1.55] text-white/88 font-medium">
+                <p className="text-base sm:text-[18px] leading-[1.55] text-[#e3ece9] font-medium">
                   Draft Markdown documents with tables, checklists, callouts, highlighted code, and
                   live diagram embeds right beside your canvas. Pin offline comments anywhere on a
                   design.
                 </p>
+                <button
+                  type="button"
+                  onClick={() => void handleCreateProject()}
+                  className="dl-home-btn-white cursor-pointer"
+                >
+                  Start writing a spec
+                </button>
               </div>
 
-              <div className="lg:col-span-7 order-1 lg:order-2 dl-home-card-media dl-media-copper">
-                <div className="w-full max-w-[380px] rounded-[28px] bg-[#1a1614] border border-white/15 p-5 shadow-2xl space-y-3 text-left">
-                  <div className="text-xs font-semibold text-white/60">Design Spec</div>
-                  <div className="text-lg font-bold text-white">Retry &amp; Dead-Letter Policy</div>
-                  <p className="text-sm text-white/80 leading-relaxed">
-                    Linked from <span className="text-[#7be0cf] font-medium">[[Orders-Service]]</span>{' '}
-                    and backed by a live embedded diagram.
-                  </p>
-                  <div className="rounded-xl bg-white/8 border border-white/10 p-3 flex items-start gap-2.5">
-                    <MessageSquare size={16} className="text-[#47c7b1] shrink-0 mt-0.5" aria-hidden="true" />
-                    <div className="text-xs text-white/90">
-                      <div className="font-semibold">Pinned offline comment</div>
-                      <div className="text-white/70 mt-0.5">Verify exponential backoff cap at 60s.</div>
-                    </div>
+              <TiltWell className="lg:col-span-7 order-1 lg:order-2 dl-home-card-media dl-media-copper">
+                <div className="w-full max-w-[420px] rounded-[28px] bg-[#191513] border border-white/15 p-5 shadow-2xl space-y-4 text-left">
+                  <div className="flex gap-1.5" role="tablist" aria-label="Document preview tabs">
+                    {([
+                      ['spec', 'Spec'],
+                      ['links', 'Backlinks'],
+                      ['comment', 'Comment'],
+                    ] as const).map(([id, label]) => (
+                      <button
+                        key={id}
+                        type="button"
+                        role="tab"
+                        aria-selected={demoDocTab === id}
+                        onClick={() => setDemoDocTab(id)}
+                        className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-colors cursor-pointer ${
+                          demoDocTab === id
+                            ? 'bg-[#faf9f6] text-[#191513]'
+                            : 'bg-white/10 hover:bg-white/20 text-white/85'
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    ))}
                   </div>
+
+                  {demoDocTab === 'spec' && (
+                    <div className="space-y-2.5">
+                      <div className="text-lg font-bold text-white">Retry &amp; Dead-Letter Policy</div>
+                      <p className="text-sm text-white/82 leading-relaxed">
+                        Linked from <span className="text-[#7be0cf] font-medium">[[Orders-Service]]</span>{' '}
+                        and backed by a live embedded diagram.
+                      </p>
+                      <div className="rounded-xl bg-white/8 border border-white/10 p-3 text-xs text-white/80">
+                        Tip: Use slash commands inside any doc to insert tables, checklists, or callouts.
+                      </div>
+                    </div>
+                  )}
+
+                  {demoDocTab === 'links' && (
+                    <div className="space-y-2 text-xs">
+                      <div className="p-2.5 rounded-xl bg-white/8 border border-white/10 text-white/90">
+                        Referenced by <span className="text-[#7be0cf] font-mono">[[Orders-Service]]</span>
+                      </div>
+                      <div className="p-2.5 rounded-xl bg-white/8 border border-white/10 text-white/90">
+                        Embeds <span className="text-[#7be0cf] font-mono">[[diagram:retry-flow]]</span>
+                      </div>
+                    </div>
+                  )}
+
+                  {demoDocTab === 'comment' && (
+                    <div className="space-y-2.5">
+                      <label htmlFor="demo-comment-input" className="sr-only">
+                        Edit sample pinned comment
+                      </label>
+                      <input
+                        id="demo-comment-input"
+                        value={demoNote}
+                        onChange={(e) => setDemoNote(e.target.value)}
+                        className="w-full rounded-xl bg-white/10 border border-white/20 px-3 py-2 text-xs text-white placeholder-white/50"
+                        placeholder="Write a pinned note..."
+                      />
+                      <div className="rounded-xl bg-white/8 border border-white/10 p-3 flex items-start gap-2.5">
+                        <MessageSquare size={15} className="text-[#47c7b1] shrink-0 mt-0.5" aria-hidden="true" />
+                        <div className="text-xs text-white/90">{demoNote || 'Empty note'}</div>
+                      </div>
+                    </div>
+                  )}
                 </div>
-              </div>
+              </TiltWell>
             </div>
           </div>
         </section>
 
-        {/* CARD 5: Media LEFT (teal) -> Text RIGHT */}
+        {/* CARD 5: Interactive Local Folder Explorer */}
         <section id="local-first" className="px-5 sm:px-8 py-10 sm:py-16">
           <div className="max-w-[1220px] mx-auto dl-home-card-outer">
+            <div className="hidden sm:block absolute -top-6 right-16 z-20">
+              <GlassCube />
+            </div>
             <div className="grid lg:grid-cols-12 gap-8 lg:gap-12 items-center">
-              <div className="lg:col-span-7 dl-home-card-media dl-media-teal">
-                <div className="w-full max-w-[400px] rounded-[28px] bg-[#101514] border border-white/15 p-6 shadow-2xl font-mono text-sm text-left space-y-2.5">
-                  <div className="flex items-center gap-2 text-[#47c7b1] font-semibold">
+              <TiltWell className="lg:col-span-7 dl-home-card-media dl-media-teal">
+                <div className="w-full max-w-[460px] rounded-[28px] bg-[#0e1615] border border-white/15 p-5 shadow-2xl text-left space-y-3">
+                  <div className="flex items-center gap-2 text-[#47c7b1] font-mono text-sm font-semibold">
                     <Folder size={16} aria-hidden="true" />
                     <span>my-project.dloom/</span>
                   </div>
-                  <div className="pl-6 text-white/90">doc.md</div>
-                  <div className="pl-6 text-white/90">meta.json</div>
-                  <div className="pl-6 text-white/90">diagrams/architecture.dsl</div>
-                  <div className="pl-6 text-white/90">diagrams/architecture.layout.json</div>
-                  <div className="pl-6 text-white/70">assets/</div>
-                  <div className="pt-3 mt-2 border-t border-white/10 flex items-center gap-2 text-xs text-[#86efdb] font-sans font-semibold">
+                  <div className="grid sm:grid-cols-5 gap-3">
+                    <div className="sm:col-span-2 flex flex-col gap-1 font-mono text-xs">
+                      {([
+                        ['doc', 'doc.md'],
+                        ['meta', 'meta.json'],
+                        ['dsl', 'arch.dsl'],
+                        ['layout', 'layout.json'],
+                        ['assets', 'assets/'],
+                      ] as const).map(([id, label]) => (
+                        <button
+                          key={id}
+                          type="button"
+                          onClick={() => setDemoFile(id)}
+                          className={`text-left px-2.5 py-1.5 rounded-lg transition-colors cursor-pointer ${
+                            demoFile === id
+                              ? 'bg-[#0e6b5c] text-white font-semibold'
+                              : 'text-white/75 hover:bg-white/10'
+                          }`}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                    <pre className="sm:col-span-3 m-0 rounded-xl bg-black/35 border border-white/10 p-3 font-mono text-[11px] leading-relaxed text-[#d9f3ed] overflow-x-auto whitespace-pre-wrap">
+                      {FILE_PREVIEWS[demoFile].body}
+                    </pre>
+                  </div>
+                  <div className="pt-2 border-t border-white/10 flex items-center gap-2 text-xs text-[#86efdb] font-semibold">
                     <GitBranch size={14} aria-hidden="true" />
-                    <span>Git-friendly plain files with snapshot history</span>
+                    <span>Saved in browser cache on web, plain folders on desktop</span>
                   </div>
                 </div>
-              </div>
+              </TiltWell>
 
               <div className="lg:col-span-5 px-4 sm:px-6 py-2 lg:pr-10 text-left space-y-5">
-                <h2 className="dl-home-display text-3xl sm:text-[42px] text-white">
+                <h2 className="dl-home-display text-3xl sm:text-[42px] text-[#faf9f6]">
                   Always keep total ownership
                 </h2>
-                <p className="text-base sm:text-[18px] leading-[1.55] text-white/88 font-medium">
-                  No cloud lock-in, no subscriptions, no telemetry. Every project is an ordinary
-                  folder you can version with Git, inspect with any editor, and open offline forever.
+                <p className="text-base sm:text-[18px] leading-[1.55] text-[#e3ece9] font-medium">
+                  No accounts, no login screen, no telemetry. Click any file in the preview to see
+                  how Draftloom stores your projects cleanly.
                 </p>
+                <button
+                  type="button"
+                  onClick={() => goToDashboard('all')}
+                  className="dl-home-btn-accent cursor-pointer"
+                >
+                  Open projects dashboard
+                </button>
               </div>
             </div>
           </div>
         </section>
 
-        {/* CARD 6: Text LEFT -> Media RIGHT (indigo vertical platform badges, exact Discord rhythm) */}
+        {/* CARD 6: Every pill is a real working button/link */}
         <section className="px-5 sm:px-8 py-10 sm:py-16">
           <div className="max-w-[1220px] mx-auto dl-home-card-outer">
+            <div className="hidden sm:block absolute -top-5 left-12 z-20 dl-3d-prism" aria-hidden="true" />
             <div className="grid lg:grid-cols-12 gap-8 lg:gap-12 items-center">
               <div className="lg:col-span-5 order-2 lg:order-1 px-4 sm:px-6 py-2 lg:pl-10 text-left space-y-5">
-                <h2 className="dl-home-display text-3xl sm:text-[42px] text-white">
+                <h2 className="dl-home-display text-3xl sm:text-[42px] text-[#faf9f6]">
                   Wherever you build, draft right here
                 </h2>
-                <p className="text-base sm:text-[18px] leading-[1.55] text-white/88 font-medium">
-                  Run Draftloom as a local Tauri desktop app on Windows, macOS, and Linux, or open
-                  it in the browser. Import Mermaid, SQL DDL, and draw.io; export SVG, PNG, PDF, and
-                  Markdown.
+                <p className="text-base sm:text-[18px] leading-[1.55] text-[#e3ece9] font-medium">
+                  Run Draftloom on Windows, macOS, Linux, or directly in your browser cache. Every
+                  capability pill on the right opens directly.
                 </p>
               </div>
 
-              <div className="lg:col-span-7 order-1 lg:order-2 dl-home-card-media dl-media-slate">
-                <div className="w-full max-w-[440px] flex flex-col gap-3.5 items-start sm:pl-6">
-                  {[
-                    { icon: Monitor, label: 'Windows / macOS / Linux Desktop (Tauri v2)' },
-                    { icon: Terminal, label: 'Browser Cache (No Login Needed)' },
-                    { icon: Download, label: 'Export SVG, PNG, PDF & Markdown' },
-                    { icon: Upload, label: 'Import Mermaid, SQL DDL & draw.io' },
-                    { icon: Keyboard, label: 'Full Keyboard Control & WCAG 2.2 AA' },
-                  ].map(({ icon: Icon, label }) => (
-                    <div
-                      key={label}
-                      className="flex items-center gap-3.5 rounded-full bg-white/12 border border-white/15 pr-5 pl-2 py-2 text-sm font-semibold text-white backdrop-blur-sm"
-                    >
-                      <span className="w-9 h-9 rounded-full bg-[#faf9f6] text-[#0a4a3f] flex items-center justify-center shrink-0">
-                        <Icon size={17} aria-hidden="true" />
-                      </span>
-                      <span>{label}</span>
-                    </div>
-                  ))}
+              <TiltWell className="lg:col-span-7 order-1 lg:order-2 dl-home-card-media dl-media-slate">
+                <div className="w-full max-w-[440px] flex flex-col gap-3 items-stretch sm:pl-4">
+                  <a
+                    href="https://github.com/amrit978/Draftloom"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="flex items-center gap-3.5 rounded-full bg-white/12 hover:bg-white/22 border border-white/15 pr-5 pl-2 py-2 text-sm font-semibold text-white transition-colors"
+                  >
+                    <span className="w-9 h-9 rounded-full bg-[#faf9f6] text-[#0a4a3f] flex items-center justify-center shrink-0">
+                      <Monitor size={17} aria-hidden="true" />
+                    </span>
+                    <span>Windows / macOS / Linux Desktop (Tauri v2)</span>
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => goToDashboard('all')}
+                    className="flex items-center gap-3.5 rounded-full bg-white/12 hover:bg-white/22 border border-white/15 pr-5 pl-2 py-2 text-sm font-semibold text-white text-left transition-colors cursor-pointer"
+                  >
+                    <span className="w-9 h-9 rounded-full bg-[#faf9f6] text-[#0a4a3f] flex items-center justify-center shrink-0">
+                      <Terminal size={17} aria-hidden="true" />
+                    </span>
+                    <span>Browser Cache (No Login Needed)</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => openModal('export-import')}
+                    className="flex items-center gap-3.5 rounded-full bg-white/12 hover:bg-white/22 border border-white/15 pr-5 pl-2 py-2 text-sm font-semibold text-white text-left transition-colors cursor-pointer"
+                  >
+                    <span className="w-9 h-9 rounded-full bg-[#faf9f6] text-[#0a4a3f] flex items-center justify-center shrink-0">
+                      <Download size={17} aria-hidden="true" />
+                    </span>
+                    <span>Export SVG, PNG, PDF &amp; Markdown</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => openModal('export-import')}
+                    className="flex items-center gap-3.5 rounded-full bg-white/12 hover:bg-white/22 border border-white/15 pr-5 pl-2 py-2 text-sm font-semibold text-white text-left transition-colors cursor-pointer"
+                  >
+                    <span className="w-9 h-9 rounded-full bg-[#faf9f6] text-[#0a4a3f] flex items-center justify-center shrink-0">
+                      <Upload size={17} aria-hidden="true" />
+                    </span>
+                    <span>Import Mermaid, SQL DDL &amp; draw.io</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => openModal('help')}
+                    className="flex items-center gap-3.5 rounded-full bg-white/12 hover:bg-white/22 border border-white/15 pr-5 pl-2 py-2 text-sm font-semibold text-white text-left transition-colors cursor-pointer"
+                  >
+                    <span className="w-9 h-9 rounded-full bg-[#faf9f6] text-[#0a4a3f] flex items-center justify-center shrink-0">
+                      <Keyboard size={17} aria-hidden="true" />
+                    </span>
+                    <span>Full Keyboard Control &amp; WCAG 2.2 AA</span>
+                  </button>
                 </div>
-              </div>
+              </TiltWell>
             </div>
           </div>
         </section>
 
-        {/* Bottom CTA section + seamless bottom-edge 3D diorama */}
+        {/* Bottom CTA section + horizon diorama */}
         <section className="relative pt-20 sm:pt-28 text-center overflow-hidden">
           <div className="relative z-10 max-w-5xl mx-auto px-5 pb-6">
-            <h2 className="dl-home-display text-3xl sm:text-[52px] text-white">
+            <h2 className="dl-home-display text-3xl sm:text-[52px] text-[#faf9f6]">
               You can&apos;t scroll anymore.
               <br />
               Better go draft.
@@ -619,7 +1009,7 @@ export function HomePage() {
           <div className="w-full -mt-4 sm:-mt-8">
             <img
               src="/brand/footer-scene.jpg"
-              alt="Floating geometric diagram shapes, drafting stylus, and cyan-magenta connector ribbons along the horizon"
+              alt="Floating geometric diagram shapes, drafting stylus, and teal connector ribbons along the horizon"
               width={1376}
               height={768}
               loading="lazy"
@@ -635,20 +1025,20 @@ export function HomePage() {
         </section>
       </main>
 
-      {/* Discord-matched full-bleed royal-indigo footer with giant edge-to-edge wordmark */}
-      <footer className="dl-home-footer pt-16 sm:pt-20 overflow-hidden">
-        <div className="max-w-[1260px] mx-auto px-5 sm:px-8 grid grid-cols-2 md:grid-cols-12 gap-10 pb-16 sm:pb-20 text-sm">
-          {/* Brand + Language/Theme dropdown + icons */}
-          <div className="col-span-2 md:col-span-4 space-y-6">
+      {/* Balanced forest-teal footer with taller top-faded Draftloom wordmark */}
+      <footer className="dl-home-footer pt-14 sm:pt-16 overflow-hidden">
+        <div className="max-w-[1260px] mx-auto px-5 sm:px-8 grid grid-cols-2 md:grid-cols-12 gap-8 pb-6 text-sm">
+          <div className="col-span-2 md:col-span-4 space-y-5">
             <a
               href="#top"
               aria-label="Draftloom back to top"
-              className="inline-flex items-center gap-2.5 text-white font-bold text-xl"
+              className="inline-flex items-center gap-2.5 text-[#faf9f6] font-bold text-xl"
             >
-              <WovenDIcon size={36} fill="#ffffff" />
+              <WovenDIcon size={34} fill="#faf9f6" />
+              <span>Draftloom</span>
             </a>
 
-            <div className="space-y-2 max-w-[220px]">
+            <div className="space-y-1.5 max-w-[220px]">
               <label htmlFor="home-theme-select" className="block text-xs font-semibold text-white/75">
                 App Theme
               </label>
@@ -656,66 +1046,63 @@ export function HomePage() {
                 id="home-theme-select"
                 value={theme}
                 onChange={(e) => setTheme(e.target.value as ThemeMode)}
-                className="w-full h-11 rounded-xl bg-white/15 border border-white/20 px-3.5 text-sm font-medium text-white cursor-pointer"
+                className="w-full h-10 rounded-xl bg-white/15 border border-white/25 px-3 text-sm font-medium text-white cursor-pointer"
               >
-                <option value="light" className="text-[#111214]">
+                <option value="light" className="text-[#111816]">
                   Light
                 </option>
-                <option value="dark" className="text-[#111214]">
+                <option value="dark" className="text-[#111816]">
                   Dark
                 </option>
-                <option value="high-contrast" className="text-[#111214]">
+                <option value="high-contrast" className="text-[#111816]">
                   High contrast
                 </option>
-                <option value="colorblind" className="text-[#111214]">
+                <option value="colorblind" className="text-[#111816]">
                   Color-blind safe
                 </option>
               </select>
             </div>
 
-            <div className="space-y-2">
-              <div className="text-xs font-semibold text-white/75">Quick Links</div>
-              <div className="flex items-center gap-4 text-white">
-                <a
-                  href="https://github.com/amrit978/Draftloom"
-                  target="_blank"
-                  rel="noreferrer"
-                  aria-label="Draftloom GitHub repository"
-                  className="hover:opacity-75 transition-opacity"
-                >
-                  <GitBranch size={20} aria-hidden="true" />
-                </a>
-                <button
-                  type="button"
-                  aria-label="Keyboard shortcuts"
-                  onClick={() => openModal('help')}
-                  className="hover:opacity-75 transition-opacity cursor-pointer"
-                >
-                  <Keyboard size={20} aria-hidden="true" />
-                </button>
-                <button
-                  type="button"
-                  aria-label="Import and export"
-                  onClick={() => openModal('export-import')}
-                  className="hover:opacity-75 transition-opacity cursor-pointer"
-                >
-                  <Download size={20} aria-hidden="true" />
-                </button>
-                <button
-                  type="button"
-                  aria-label="App settings"
-                  onClick={() => openModal('settings')}
-                  className="hover:opacity-75 transition-opacity cursor-pointer"
-                >
-                  <Settings size={20} aria-hidden="true" />
-                </button>
-              </div>
+            <div className="flex items-center gap-4 text-white">
+              <a
+                href="https://github.com/amrit978/Draftloom"
+                target="_blank"
+                rel="noreferrer"
+                aria-label="Draftloom GitHub repository"
+                className="hover:opacity-75 transition-opacity"
+              >
+                <GitBranch size={19} aria-hidden="true" />
+              </a>
+              <button
+                type="button"
+                aria-label="Keyboard shortcuts"
+                onClick={() => openModal('help')}
+                className="hover:opacity-75 transition-opacity cursor-pointer"
+              >
+                <Keyboard size={19} aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                aria-label="Import and export"
+                onClick={() => openModal('export-import')}
+                className="hover:opacity-75 transition-opacity cursor-pointer"
+              >
+                <Download size={19} aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                aria-label="App settings"
+                onClick={() => openModal('settings')}
+                className="hover:opacity-75 transition-opacity cursor-pointer"
+              >
+                <Settings size={19} aria-hidden="true" />
+              </button>
             </div>
           </div>
 
-          <div className="md:col-span-2 space-y-3">
+          <div className="md:col-span-2 space-y-2.5">
             <h3 className="text-xs font-semibold text-white/65">Product</h3>
-            <ul className="space-y-2.5 text-white font-medium">
+            <ul className="space-y-2 text-white font-medium">
               <li>
                 <button type="button" onClick={() => goToDashboard('all')} className="hover:underline cursor-pointer">
                   Open App
@@ -739,9 +1126,9 @@ export function HomePage() {
             </ul>
           </div>
 
-          <div className="md:col-span-2 space-y-3">
+          <div className="md:col-span-2 space-y-2.5">
             <h3 className="text-xs font-semibold text-white/65">Features</h3>
-            <ul className="space-y-2.5 text-white font-medium">
+            <ul className="space-y-2 text-white font-medium">
               <li>
                 <a href="#canvas" className="hover:underline">
                   Canvas &amp; Shapes
@@ -765,9 +1152,9 @@ export function HomePage() {
             </ul>
           </div>
 
-          <div className="md:col-span-2 space-y-3">
+          <div className="md:col-span-2 space-y-2.5">
             <h3 className="text-xs font-semibold text-white/65">Resources</h3>
-            <ul className="space-y-2.5 text-white font-medium">
+            <ul className="space-y-2 text-white font-medium">
               <li>
                 <button type="button" onClick={() => openModal('help')} className="hover:underline cursor-pointer">
                   Shortcuts &amp; DSL
@@ -791,9 +1178,9 @@ export function HomePage() {
             </ul>
           </div>
 
-          <div className="md:col-span-2 space-y-3">
+          <div className="md:col-span-2 space-y-2.5">
             <h3 className="text-xs font-semibold text-white/65">Open Source</h3>
-            <ul className="space-y-2.5 text-white font-medium">
+            <ul className="space-y-2 text-white font-medium">
               <li>
                 <a
                   href="https://github.com/amrit978/Draftloom"
@@ -838,9 +1225,19 @@ export function HomePage() {
           </div>
         </div>
 
-        {/* Iconic tall bottom wordmark fading smoothly from the top */}
-        <div className="dl-home-giant-wordmark px-2 pb-2 overflow-hidden" aria-hidden="true">
-          Draftloom
+        {/* Taller Draftloom wordmark fading smoothly from top */}
+        <div className="max-w-[1360px] mx-auto px-3 overflow-hidden">
+          <div className="dl-home-giant-wordmark" aria-hidden="true">
+            Draftloom
+          </div>
+        </div>
+
+        <div
+          className="max-w-[1260px] mx-auto px-5 sm:px-8 py-4 border-t flex flex-wrap items-center justify-between gap-2 text-xs text-white/75"
+          style={{ borderColor: 'rgba(250, 249, 246, 0.14)' }}
+        >
+          <span>Draftloom. Free, open-source, local-first docs &amp; diagrams.</span>
+          <span>MIT License · No accounts · Saved in your browser cache</span>
         </div>
       </footer>
     </div>
