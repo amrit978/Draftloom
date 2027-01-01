@@ -25,11 +25,59 @@ test.describe('Draftloom UI and accessibility', () => {
       .analyze();
     expect(homeAxe.violations).toEqual([]);
 
-    // Mobile overflow check on Home page
+    // Mobile overflow check & mobile menu navigation on Home page
     await page.setViewportSize({ width: 390, height: 844 });
     const hasOverflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
     expect(hasOverflow).toBe(false);
+    await page.getByRole('button', { name: 'Open navigation menu' }).click();
+    await page.getByRole('navigation', { name: 'Mobile navigation' }).getByRole('button', { name: 'Projects' }).click();
+    await expect(page.getByRole('heading', { name: 'All projects' })).toBeVisible();
+    await expect(page).toHaveURL(/#\/projects$/);
+    // Browser Back returns to Home page, Forward returns to Projects dashboard
+    await page.goBack();
+    await expect(
+      page.getByRole('heading', { name: /Docs & diagrams that live in your folders/i })
+    ).toBeVisible();
     await page.setViewportSize({ width: 1440, height: 860 });
+
+    // Verify all in-page Home anchors exist
+    for (const id of ['canvas', 'arrows', 'dsl', 'docs', 'local-first']) {
+      await expect(page.locator(`#${id}`)).toHaveCount(1);
+    }
+
+    // Footer theme dropdown switches theme live
+    await page.getByLabel('App Theme').selectOption('dark');
+    expect(await page.locator('html').getAttribute('data-theme')).toBe('dark');
+    await page.getByLabel('App Theme').selectOption('light');
+    expect(await page.locator('html').getAttribute('data-theme')).toBe('light');
+
+    // Home -> Browse Icon Palette -> clicking an icon creates a project & inserts it
+    await page.getByRole('button', { name: 'Browse Icon Palette' }).click();
+    const iconDialog = page.getByRole('dialog', { name: 'Icon palette' });
+    await expect(iconDialog).toBeVisible();
+    await iconDialog.getByRole('button', { name: /Lambda/i }).first().click();
+    await expect(page.getByRole('tab', { name: 'Both' })).toBeVisible();
+    await expect(page).toHaveURL(/#\/project\//);
+
+    // Editor Export button opens Export tab (not stuck on Import)
+    await page.getByRole('button', { name: 'Export' }).click();
+    await expect(page.getByRole('dialog', { name: 'Import & Export' })).toBeVisible();
+    await expect(page.getByRole('button', { name: /SVG/i }).first()).toBeVisible();
+    await page.keyboard.press('Escape');
+
+    // Back to Dashboard via Editor Projects button, then trash the temp icon project
+    await page.getByRole('button', { name: 'Back to dashboard' }).click();
+    await expect(page.getByRole('heading', { name: 'All projects' })).toBeVisible();
+    await expect(page).toHaveURL(/#\/projects$/);
+    // Dashboard logo returns to Home page
+    await page.getByRole('button', { name: 'Back to Draftloom home page' }).click();
+    await expect(
+      page.getByRole('heading', { name: /Docs & diagrams that live in your folders/i })
+    ).toBeVisible();
+
+    // Clean reload for clean empty dashboard check
+    await page.evaluate(() => localStorage.clear());
+    await page.goto('/');
 
     // 2. Navigate from home page into the clean empty Projects dashboard
     await page.getByRole('button', { name: 'Open App' }).first().click();

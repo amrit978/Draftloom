@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Upload } from 'lucide-react';
+import { getBackend } from '../backend';
 import { ICON_CATEGORIES, searchIcons, type IconCategory } from '../core/icons/catalog';
 import { sanitizeSvg, validateCustomAssetPath } from '../core/render/sanitize';
 import { useAppStore } from '../store/useAppStore';
@@ -7,8 +8,8 @@ import { useEditorStore } from '../store/useEditorStore';
 import { Modal } from './ui/Modal';
 
 export function IconPaletteModal() {
-  const { activeModal, closeModal, announce } = useAppStore();
-  const { addNode, addImageAsset } = useEditorStore();
+  const { activeModal, closeModal, refreshWorkspace, setShowHome, announce } = useAppStore();
+  const { doc, addNode, addImageAsset, openDocument } = useEditorStore();
   const open = activeModal === 'icons';
 
   const [query, setQuery] = useState('');
@@ -17,7 +18,20 @@ export function IconPaletteModal() {
 
   const results = useMemo(() => searchIcons(query, category), [query, category]);
 
+  const ensureOpenDocument = async (): Promise<boolean> => {
+    if (useEditorStore.getState().doc) return true;
+    const created = await getBackend().createDocument({
+      title: 'Untitled Project',
+      folderId: null,
+    });
+    await refreshWorkspace();
+    setShowHome(false);
+    await openDocument(created.meta.id);
+    return true;
+  };
+
   const handleSvgUpload = async (file: File) => {
+    await ensureOpenDocument();
     const text = await file.text();
     const clean = sanitizeSvg(text);
     const safeName = validateCustomAssetPath(file.name);
@@ -39,7 +53,11 @@ export function IconPaletteModal() {
       open={open}
       onClose={closeModal}
       title="Icon palette"
-      description="Original MIT-licensed geometric glyphs plus sanitized custom SVG upload."
+      description={
+        doc
+          ? 'Original MIT-licensed geometric glyphs plus sanitized custom SVG upload.'
+          : 'Select any icon to start a new project and insert it onto the canvas.'
+      }
       widthClass="max-w-3xl"
     >
       <div className="space-y-3">
@@ -102,8 +120,10 @@ export function IconPaletteModal() {
               type="button"
               className="dl-card p-2.5 flex flex-col items-center gap-1.5 text-center hover:border-[var(--accent)]"
               onClick={() => {
-                addNode({ label: icon.label, shape: 'icon', icon: icon.id });
-                closeModal();
+                void ensureOpenDocument().then(() => {
+                  useEditorStore.getState().addNode({ label: icon.label, shape: 'icon', icon: icon.id });
+                  closeModal();
+                });
               }}
             >
               <svg

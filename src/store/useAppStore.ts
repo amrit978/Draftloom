@@ -109,12 +109,39 @@ const initialReduced =
   (typeof window !== 'undefined' &&
     window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true);
 
+function syncUrlHash(showHome: boolean, activeDocumentId: string | null) {
+  if (typeof window === 'undefined') return;
+  const target = activeDocumentId
+    ? `#/project/${encodeURIComponent(activeDocumentId)}`
+    : showHome
+      ? '#/'
+      : '#/projects';
+  const cur = window.location.hash || '#/';
+  if (cur !== target) {
+    window.history.pushState(null, '', target);
+  }
+}
+
+export function readRouteFromHash(): { view: 'home' | 'projects' | 'project'; docId?: string } | null {
+  if (typeof window === 'undefined') return null;
+  const h = window.location.hash;
+  if (!h || h === '#' || h === '#/') return { view: 'home' };
+  if (h === '#/projects') return { view: 'projects' };
+  if (h.startsWith('#/project/')) {
+    const docId = decodeURIComponent(h.slice('#/project/'.length));
+    return docId ? { view: 'project', docId } : { view: 'projects' };
+  }
+  return null; // Leave section anchors (#canvas, #dsl, etc.) alone
+}
+
+const initialRoute = readRouteFromHash();
+
 export const useAppStore = create<AppState>((set, get) => ({
   workspacePath: '/local/draftloom-workspace',
   documents: [],
   folders: [],
   activeDocumentId: null,
-  showHome: true,
+  showHome: initialRoute ? initialRoute.view === 'home' : true,
   section: 'all',
   activeFolderId: null,
   viewMode: readStored<'grid' | 'table'>('draftloom.viewMode.v1', 'grid'),
@@ -192,8 +219,18 @@ export const useAppStore = create<AppState>((set, get) => ({
   openModal: (activeModal) => set({ activeModal }),
   closeModal: () => set({ activeModal: null }),
   setActiveDocumentId: (activeDocumentId) =>
-    set((s) => ({ activeDocumentId, showHome: activeDocumentId ? false : s.showHome })),
-  setShowHome: (showHome) => set({ showHome }),
+    set((s) => {
+      const nextShowHome = activeDocumentId ? false : s.showHome;
+      syncUrlHash(nextShowHome, activeDocumentId);
+      return { activeDocumentId, showHome: nextShowHome };
+    }),
+  setShowHome: (showHome) => {
+    syncUrlHash(showHome, showHome ? null : get().activeDocumentId);
+    set((s) => ({
+      showHome,
+      activeDocumentId: showHome ? null : s.activeDocumentId,
+    }));
+  },
 
   updateShortcut: (actionId, binding) => {
     const next = { ...get().shortcuts, [actionId]: binding };

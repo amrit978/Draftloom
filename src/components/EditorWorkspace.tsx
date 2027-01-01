@@ -108,7 +108,7 @@ export function EditorWorkspace() {
             aria-label="Back to dashboard"
           >
             <ChevronLeft size={16} aria-hidden="true" />
-            Files
+            Projects
           </button>
           <label htmlFor="editor-doc-title" className="sr-only">
             Document title

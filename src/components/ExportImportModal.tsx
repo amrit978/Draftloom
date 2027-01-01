@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Download, FolderDown, Upload } from 'lucide-react';
 import { getBackend } from '../backend';
 import {
@@ -33,6 +33,13 @@ export function ExportImportModal() {
   const [importText, setImportText] = useState('');
   const [importReport, setImportReport] = useState<ImportResult | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (open) {
+      setTab(doc ? 'export' : 'import');
+      setStatusMessage(null);
+    }
+  }, [open, doc]);
 
   const activeDiagram = doc?.diagrams.find((d) => d.id === activeDiagramId) ?? doc?.diagrams[0];
 

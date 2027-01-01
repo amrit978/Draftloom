@@ -12,7 +12,7 @@ import { IconPaletteModal } from './components/IconPaletteModal';
 import { InsertMenuModal } from './components/InsertMenuModal';
 import { SettingsModal } from './components/SettingsModal';
 import { matchesShortcut } from './store/shortcuts';
-import { useAppStore } from './store/useAppStore';
+import { readRouteFromHash, useAppStore } from './store/useAppStore';
 import { useEditorStore } from './store/useEditorStore';
 
 function isTypingTarget(target: EventTarget | null): boolean {
@@ -32,8 +32,41 @@ export function App() {
     useAppStore();
 
   useEffect(() => {
-    void init();
+    void init().then(async () => {
+      const route = readRouteFromHash();
+      if (route?.view === 'project' && route.docId) {
+        const exists = useAppStore.getState().documents.some((d) => d.id === route.docId);
+        if (exists) {
+          await useEditorStore.getState().openDocument(route.docId);
+        } else {
+          useAppStore.getState().setShowHome(false);
+        }
+      }
+    });
   }, [init]);
+
+  useEffect(() => {
+    const onHashChange = () => {
+      const route = readRouteFromHash();
+      if (!route) return; // Ignore in-page section anchors (#canvas, #arrows, etc.)
+      if (route.view === 'home') {
+        useAppStore.setState({ showHome: true });
+        useEditorStore.getState().closeDocument();
+      } else if (route.view === 'projects') {
+        useAppStore.setState({ showHome: false });
+        useEditorStore.getState().closeDocument();
+      } else if (route.view === 'project' && route.docId) {
+        const exists = useAppStore.getState().documents.some((d) => d.id === route.docId);
+        if (exists) {
+          void useEditorStore.getState().openDocument(route.docId);
+        } else {
+          useAppStore.setState({ showHome: false, activeDocumentId: null });
+        }
+      }
+    };
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
